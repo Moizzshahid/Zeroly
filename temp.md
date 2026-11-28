@@ -1,1 +1,0 @@
-# trimi liki mee
