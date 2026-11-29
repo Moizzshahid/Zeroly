@@ -363,3 +363,9 @@ code { font-size: .9em; background: var(--raised); padding: 1px 6px; border-radi
   .nm small { display: none; }
   .dt-top { flex-direction: column; align-items: flex-start; }
 }
+
+.adm-paste { margin-top: 18px; }
+.adm-paste summary { cursor: pointer; color: var(--mute); font-size: .92rem; }
+.adm-paste summary:hover { color: var(--text); }
+.adm-paste p { margin: 12px 0 10px !important; font-size: .9rem; }
+.adm-paste textarea { margin-bottom: 0; resize: vertical; font-family: inherit; }

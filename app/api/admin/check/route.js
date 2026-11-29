@@ -10,7 +10,7 @@ const fail = (error, status) => NextResponse.json({ error }, { status });
 
 export async function POST(req) {
   if (!isAdmin()) return fail('Please log in again.', 401);
-  const { toolId } = await req.json().catch(() => ({}));
+  const { toolId, pastedText } = await req.json().catch(() => ({}));
   if (!toolId) return fail('Pick a tool first.', 400);
   if (!process.env.GEMINI_API_KEY) return fail('GEMINI_API_KEY is missing on the server.', 503);
 
@@ -18,15 +18,21 @@ export async function POST(req) {
   const { data: t } = await db.from('tools').select('id,name,signup_url,pricing_url').eq('id', toolId).maybeSingle();
   if (!t) return fail('That tool was not found.', 404);
 
-  const origin = new URL(t.signup_url).origin;
   let text = null;
   let used = null;
-  for (const url of [t.pricing_url, `${origin}/pricing`, t.signup_url].filter(Boolean)) {
-    text = await pageText(url);
-    if (text) { used = url; break; }
+  if (typeof pastedText === 'string' && pastedText.trim().length >= 200) {
+    // You copied the page text yourself from your own browser, so we don't need to fetch it.
+    text = pastedText.trim().slice(0, 30000);
+    used = t.pricing_url || t.signup_url;
+  } else {
+    const origin = new URL(t.signup_url).origin;
+    for (const url of [t.pricing_url, `${origin}/pricing`, t.signup_url].filter(Boolean)) {
+      text = await pageText(url);
+      if (text) { used = url; break; }
+    }
   }
   await db.from('tools').update({ last_checked_at: new Date().toISOString() }).eq('id', t.id);
-  if (!text) return fail(`We couldn’t read ${t.name}’s pricing page. It may block bots or load its prices with JavaScript. Update it by hand in Supabase instead.`, 422);
+  if (!text) return fail(`We couldn’t read ${t.name}’s pricing page. It may block bots or load its prices with JavaScript. Open the page yourself, copy its text, and paste it into the box below the tool list.`, 422);
 
   let proposed;
   try {

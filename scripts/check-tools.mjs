@@ -3,7 +3,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY } = process.env;
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const MODELS = [...new Set([process.env.GEMINI_MODEL, 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'].filter(Boolean))];
 const BATCH = Number(process.env.BATCH_SIZE || 15);
 const UA = 'ZerolyBot/0.1 (pricing checker; respects robots.txt)';
 
@@ -82,18 +82,22 @@ Rules:
 
 PAGE TEXT:
 ${text}`;
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 },
-    }),
-  });
-  if (res.status === 429) throw new Error('RATE_LIMIT');
-  if (!res.ok) throw new Error(`Gemini error ${res.status}: ${(await res.text()).slice(0, 200)}`);
-  const data = await res.json();
-  return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}');
+  for (const model of MODELS) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 },
+      }),
+    });
+    if (res.status === 404) continue;
+    if (res.status === 429) throw new Error('RATE_LIMIT');
+    if (!res.ok) throw new Error(`Gemini error ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    const data = await res.json();
+    return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text ?? '{}');
+  }
+  throw new Error(`No Gemini model found. Tried: ${MODELS.join(', ')}. Set GEMINI_MODEL to a current model name.`);
 }
 
 const norm = (plans) =>

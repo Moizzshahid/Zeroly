@@ -17,15 +17,16 @@ export default function AdminPanel({ tools, suggestions, currentPlans }) {
   const [toolId, setToolId] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  const [pasted, setPasted] = useState('');
 
   const check = async () => {
     if (!toolId) return;
     setBusy(true);
     setMsg(null);
-    const r = await post('/api/admin/check', { toolId });
+    const r = await post('/api/admin/check', { toolId, pastedText: pasted });
     setBusy(false);
     setMsg(r.ok ? { kind: 'good', text: 'Done. The suggestion is in the list below. Read it, then approve or reject.' } : { kind: 'bad', text: r.error || 'Something went wrong.' });
-    if (r.ok) router.refresh();
+    if (r.ok) { setPasted(''); router.refresh(); }
   };
 
   const review = async (id, status) => {
@@ -56,6 +57,12 @@ export default function AdminPanel({ tools, suggestions, currentPlans }) {
           </select>
           <button className="btn" onClick={check} disabled={busy || !toolId}>{busy ? 'Working' : 'Check pricing page'}</button>
         </div>
+        <details className="adm-paste" open={Boolean(pasted)}>
+          <summary>Page won’t load? Paste its pricing text instead</summary>
+          <p>Open the tool’s pricing page in your own browser, press Ctrl A, then Ctrl C, and paste it here. Then click Check pricing page.</p>
+          <label htmlFor="paste" className="sr">Pricing page text</label>
+          <textarea id="paste" className="field" rows={6} value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="Paste the page text here" />
+        </details>
         {msg && <p className={`adm-msg ${msg.kind}`} role="status">{msg.text}</p>}
       </div>
 
