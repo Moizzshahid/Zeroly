@@ -4,11 +4,11 @@ import { adminDb } from '@/lib/supabaseAdmin';
 import { pageText, extract } from '@/lib/extract';
 
 export const runtime = 'nodejs';
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const fail = (error, status) => NextResponse.json({ error }, { status });
 
-export async function POST(req) {
+async function handle(req) {
   if (!isAdmin()) return fail('Please log in again.', 401);
   const { toolId, pastedText } = await req.json().catch(() => ({}));
   if (!toolId) return fail('Pick a tool first.', 400);
@@ -22,7 +22,7 @@ export async function POST(req) {
   let used = null;
   if (typeof pastedText === 'string' && pastedText.trim().length >= 200) {
     // You copied the page text yourself from your own browser, so we don't need to fetch it.
-    text = pastedText.trim().slice(0, 30000);
+    text = pastedText.trim().slice(0, 20000);
     used = t.pricing_url || t.signup_url;
   } else {
     const origin = new URL(t.signup_url).origin;
@@ -46,4 +46,14 @@ export async function POST(req) {
   const { error } = await db.from('change_suggestions').insert({ tool_id: t.id, proposed, evidence_url: used, source_excerpt: text.slice(0, 1500) });
   if (error) return fail('Could not save the suggestion.', 500);
   return NextResponse.json({ ok: true });
+}
+
+export async function POST(req) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    console.error('admin check failed:', e);
+    if (e?.name === 'TimeoutError') return fail('Gemini took too long to answer. Try again in a minute, or paste a shorter piece of the pricing text.', 504);
+    return fail(`Server error: ${e?.message || 'unknown'}`, 500);
+  }
 }

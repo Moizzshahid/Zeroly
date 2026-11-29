@@ -7,9 +7,17 @@ import { useRouter } from 'next/navigation';
 const cardText = (v) => (v === true ? 'Required' : v === false ? 'Not needed' : 'Not stated');
 
 async function post(url, body) {
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let res;
+  try {
+    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch {
+    return { ok: false, error: 'We couldn’t reach the server. Check your internet connection and try again.' };
+  }
   const json = await res.json().catch(() => ({}));
-  return { ok: res.ok, error: json.error };
+  return {
+    ok: res.ok,
+    error: json.error || (res.ok ? undefined : `The server stopped before it could answer (status ${res.status}). It may have timed out. In Vercel, open Logs to see the exact reason.`),
+  };
 }
 
 export default function AdminPanel({ tools, suggestions, currentPlans }) {
