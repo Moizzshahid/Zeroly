@@ -3,7 +3,7 @@ import Explorer from '@/components/Explorer';
 
 export const metadata = { title: 'Browse free AI and developer tools | Zeroly' };
 
-const CATS = ['all', 'text', 'code', 'image', 'video', 'voice', 'design', 'hosting', 'data'];
+const CATS = ['all', 'text', 'code', 'image', 'video', 'voice', 'design', 'hosting', 'data', 'agents', 'nocode', 'writing', 'research', 'devtools'];
 const SORTS = ['match', 'name', 'verified', 'category'];
 
 export default async function ToolsPage({ searchParams }) {

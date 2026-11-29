@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
+import ToolLogo from '@/components/ToolLogo';
 
 const GOALS = [
   { name: 'A web app with a backend', slots: [
@@ -32,6 +33,12 @@ const GOALS = [
     ['Engine', ['llama-cpp']],
     ['Images', ['comfyui']],
     ['Speech', ['faster-whisper', 'kokoro-tts']],
+  ] },
+  { name: 'An AI agent or automation', slots: [
+    ['Workflow tool', ['n8n', 'activepieces', 'dify', 'flowise']],
+    ['Model', ['groq', 'google-ai-studio', 'openrouter']],
+    ['Web access', ['tavily', 'exa', 'firecrawl', 'apify']],
+    ['Hosting', ['render', 'vercel', 'modal']],
   ] },
   { name: 'Coding faster with AI', slots: [
     ['Editor', ['cursor', 'windsurf', 'trae', 'zed']],
@@ -89,7 +96,7 @@ export default function StackBuilder({ tools }) {
         <ul>
           {slots.map((s) => (
             <li key={s.label}>
-              <span><small>{s.label}</small><Link href={`/tools/${s.chosen.slug}`}>{s.chosen.name}</Link></span>
+              <span className="sum-name"><ToolLogo tool={s.chosen} size={32} /><span><small>{s.label}</small><Link href={`/tools/${s.chosen.slug}`}>{s.chosen.name}</Link></span></span>
               <b>$0</b>
             </li>
           ))}

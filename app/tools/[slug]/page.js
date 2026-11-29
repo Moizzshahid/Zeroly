@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { CAT, card, pk, api } from '@/lib/meta';
+import ToolLogo from '@/components/ToolLogo';
+import { SaveToggle } from '@/components/SaveButton';
 
 export const revalidate = 300;
 
@@ -22,8 +24,13 @@ export default async function ToolPage({ params }) {
   return (
     <article className="dt">
       <Link href="/tools" className="back">All tools</Link>
-      <p className="dt-cat">{cat?.label}</p>
-      <h1>{t.name}</h1>
+      <div className="dt-top">
+        <ToolLogo tool={t} size={72} />
+        <div>
+          <p className="dt-cat">{cat?.label}</p>
+          <h1>{t.name}</h1>
+        </div>
+      </div>
       <p className="lead">{t.description}</p>
 
       <div className="dt-cols">
@@ -68,6 +75,7 @@ export default async function ToolPage({ params }) {
           <p className="facts-note">
             {t.verified ? 'Confirmed against the official page on the date above.' : 'Not confirmed yet. Check the official page before you sign up.'}
           </p>
+          <SaveToggle slug={t.slug} name={t.name} />
           <a className="btn wide" href={t.signup_url} target="_blank" rel="noopener noreferrer">Open {t.name}</a>
         </aside>
       </div>

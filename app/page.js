@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { CATS } from '@/lib/meta';
-import HeroIndex from '@/components/HeroIndex';
+import HeroPreview from '@/components/HeroPreview';
 import StackBuilder from '@/components/StackBuilder';
 
 export const revalidate = 300;
@@ -19,12 +19,23 @@ export default async function Home() {
   return (
     <>
       <section className="hero">
-        <h1>Every free plan,<br />in one place.</h1>
-        <p className="sub">
-          Free tiers, limits and plans for {total || 'over 100'} AI and developer tools. Search what you need, hide what asks
-          for a card, and see which ones we’ve checked.
-        </p>
-        <HeroIndex tools={tools} />
+        <div className="hero-copy">
+          <h1>Every free plan,<br />in one place.</h1>
+          <p className="sub">
+            Free tiers, limits and plans for AI and developer tools. Search what you need, hide what asks for a card, and
+            see which ones we’ve actually checked.
+          </p>
+          <div className="cta-row">
+            <Link href="/tools" className="btn">Browse all {total || ''} tools</Link>
+            <Link href="/#stack" className="btn ghost">Plan a stack</Link>
+          </div>
+          <dl className="facts-line">
+            <div><dd>{total}</dd><dt>tools listed</dt></div>
+            <div><dd>{CATS.length}</dd><dt>categories</dt></div>
+            <div><dd>{confirmed}</dd><dt>confirmed so far</dt></div>
+          </dl>
+        </div>
+        <HeroPreview tools={tools} />
       </section>
 
       <section className="sec" id="stack">
@@ -55,8 +66,8 @@ export default async function Home() {
           <h2>We show what we haven’t checked</h2>
           <p>
             Free tiers change every few months, and most directories hide that. Here, every tool is marked confirmed or not
-            confirmed, with the date we last checked it. If a limit or card rule isn’t confirmed, we say “unchecked”
-            instead of guessing.
+            confirmed, with the date we last checked it, and the <Link href="/changes">recent changes</Link> page records
+            when a confirmed plan changes. If a limit or card rule isn’t confirmed, we say “unchecked” instead of guessing.
           </p>
         </div>
         <p className="count"><b>{confirmed}</b><span> of {total} tools confirmed so far</span></p>

@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { search } from '@/lib/search';
 import { CATS, CAT, card, pk, api as apiCell } from '@/lib/meta';
 import Status from '@/components/Status';
+import ToolLogo from '@/components/ToolLogo';
+import { SaveButton } from '@/components/SaveButton';
+import { useSaved } from '@/lib/useSaved';
 
 export default function Explorer({ tools, initial = {} }) {
   const [q, setQ] = useState(initial.q ?? '');
@@ -18,6 +21,7 @@ export default function Explorer({ tools, initial = {} }) {
   const [showCompare, setShowCompare] = useState(false);
   const [copied, setCopied] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(true);
+  const { saved, toggle: toggleSaved } = useSaved();
 
   useEffect(() => { setFiltersOpen(window.matchMedia('(min-width: 900px)').matches); }, []);
 
@@ -111,7 +115,7 @@ export default function Explorer({ tools, initial = {} }) {
           </div>
         ) : (
           <div className="tbl">
-            <div className="tr th"><span></span><span>Tool</span><span>Category</span><span>Card</span><span>Pakistan</span><span>Checked</span></div>
+            <div className="tr th"><span></span><span>Tool</span><span>Category</span><span>Card</span><span>Pakistan</span><span>Checked</span><span></span></div>
             <ul>
               {results.map((t) => (
                 <li key={t.id} className={picked.includes(t.id) ? 'row sel' : 'row'}>
@@ -119,12 +123,13 @@ export default function Explorer({ tools, initial = {} }) {
                     <input type="checkbox" checked={picked.includes(t.id)} onChange={() => toggle(t.id)} disabled={!picked.includes(t.id) && picked.length >= 3} aria-label={`Compare ${t.name}`} />
                   </label>
                   <Link href={`/tools/${t.slug}`} className="tr">
-                    <span className="nm"><strong>{t.name}</strong><small>{t.description}</small></span>
+                    <span className="nm"><ToolLogo tool={t} /><span className="nm-text"><strong>{t.name}</strong><small>{t.description}</small></span></span>
                     <span className="cl">{CAT[t.category]?.label}</span>
                     <Status s={card(t.needs_card)} />
                     <Status s={pk(t.works_in_pakistan)} />
                     <span className={t.verified ? 'cl ok' : 'cl'}>{t.verified ? 'Confirmed' : 'Not yet'}</span>
                   </Link>
+                  <SaveButton on={saved.includes(t.slug)} onToggle={() => toggleSaved(t.slug)} name={t.name} />
                 </li>
               ))}
             </ul>

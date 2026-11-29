@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { search } from '@/lib/search';
 import { CAT } from '@/lib/meta';
+import ToolLogo from '@/components/ToolLogo';
 
 export function PaletteButton() {
   return (
@@ -54,6 +55,7 @@ export default function CommandPalette({ tools }) {
           {results.map((t, n) => (
             <li key={t.slug}>
               <button className={n === i ? 'on' : ''} onMouseEnter={() => setI(n)} onClick={() => go(t)}>
+                <ToolLogo tool={t} size={28} />
                 <strong>{t.name}</strong>
                 <span>{CAT[t.category]?.label}</span>
               </button>

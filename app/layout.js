@@ -2,6 +2,7 @@ import './globals.css';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import CommandPalette, { PaletteButton } from '@/components/CommandPalette';
+import SavedLink from '@/components/SavedLink';
 
 export const revalidate = 300;
 
@@ -11,7 +12,7 @@ export const metadata = {
 };
 
 export default async function RootLayout({ children }) {
-  const { data } = await supabase.from('tools').select('slug,name,category,description').neq('status', 'dead');
+  const { data } = await supabase.from('tools').select('slug,name,category,description,signup_url').neq('status', 'dead');
 
   return (
     <html lang="en">
@@ -27,8 +28,9 @@ export default async function RootLayout({ children }) {
             <Link href="/" className="brand">Zeroly</Link>
             <nav aria-label="Main">
               <Link href="/tools">Tools</Link>
+              <Link href="/changes">Changes</Link>
+              <SavedLink />
               <Link href="/#stack">Plan a stack</Link>
-              <Link href="/#honest">How we check</Link>
               <PaletteButton />
             </nav>
           </div>

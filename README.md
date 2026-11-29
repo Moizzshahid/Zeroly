@@ -21,3 +21,10 @@ Import the repo on Vercel and add the two variables from `.env.example`
 
 Tools live in the `tools` table in Supabase. Only mark a tool `verified = true`
 after you have checked its pricing page, and set `last_verified` to that date.
+
+## Admin assistant
+
+Open `/admin` on your site. It needs four server-side environment variables (set them on Vercel, or in `.env.local` to try it locally):
+`ADMIN_PASSWORD`, `ADMIN_SECRET` (a long random string), `SUPABASE_SERVICE_ROLE_KEY` and `GEMINI_API_KEY`.
+
+Pick a tool, the assistant reads its pricing page and suggests the plans, and nothing goes live until you approve it.
