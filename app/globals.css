@@ -369,3 +369,12 @@ code { font-size: .9em; background: var(--raised); padding: 1px 6px; border-radi
 .adm-paste summary:hover { color: var(--text); }
 .adm-paste p { margin: 12px 0 10px !important; font-size: .9rem; }
 .adm-paste textarea { margin-bottom: 0; resize: vertical; font-family: inherit; }
+
+.adm-url { margin-top: 18px; }
+.adm-url label { display: block; font-size: .92rem; color: var(--mute); margin-bottom: 6px; }
+.adm-url .field { margin-bottom: 0; }
+.adm-url p { margin: 8px 0 0 !important; font-size: .84rem; color: var(--faint) !important; }
+.adm-ov { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin: 4px 0 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.adm-ov p { flex-basis: 100%; margin: 0; color: var(--mute); font-size: .88rem; }
+.adm-ov label { display: grid; gap: 6px; font-size: .88rem; color: var(--mute); min-width: 220px; }
+.adm-ov .field { margin-bottom: 0; padding: 9px 12px; }

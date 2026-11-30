@@ -26,20 +26,23 @@ export default function AdminPanel({ tools, suggestions, currentPlans }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const [pasted, setPasted] = useState('');
+  const [pricingUrl, setPricingUrl] = useState('');
+  const [ov, setOv] = useState({});
+  const setO = (id, key, value) => setOv((o) => ({ ...o, [id]: { ...o[id], [key]: value } }));
 
   const check = async () => {
     if (!toolId) return;
     setBusy(true);
     setMsg(null);
-    const r = await post('/api/admin/check', { toolId, pastedText: pasted });
+    const r = await post('/api/admin/check', { toolId, pastedText: pasted, pricingUrl });
     setBusy(false);
     setMsg(r.ok ? { kind: 'good', text: 'Done. The suggestion is in the list below. Read it, then approve or reject.' } : { kind: 'bad', text: r.error || 'Something went wrong.' });
-    if (r.ok) { setPasted(''); router.refresh(); }
+    if (r.ok) { setPasted(''); setPricingUrl(''); router.refresh(); }
   };
 
   const review = async (id, status) => {
     setBusy(true);
-    const r = await post('/api/admin/review', { id, status });
+    const r = await post('/api/admin/review', { id, status, card: ov[id]?.card, pakistan: ov[id]?.pakistan });
     setBusy(false);
     setMsg(r.ok ? { kind: 'good', text: status === 'approved' ? 'Approved. The plans are now live on the site.' : 'Rejected. Nothing changed on the site.' } : { kind: 'bad', text: r.error || 'Something went wrong.' });
     router.refresh();
@@ -64,6 +67,11 @@ export default function AdminPanel({ tools, suggestions, currentPlans }) {
             {tools.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
           <button className="btn" onClick={check} disabled={busy || !toolId}>{busy ? 'Working' : 'Check pricing page'}</button>
+        </div>
+        <div className="adm-url">
+          <label htmlFor="purl">Pricing page address (optional)</label>
+          <input id="purl" className="field" type="url" value={pricingUrl} onChange={(e) => setPricingUrl(e.target.value)} placeholder="https://example.com/pricing" />
+          <p>Use this when the real pricing page is at a different address. It’s saved for that tool, so you only type it once.</p>
         </div>
         <details className="adm-paste" open={Boolean(pasted)}>
           <summary>Page won’t load? Paste its pricing text instead</summary>
@@ -100,6 +108,23 @@ export default function AdminPanel({ tools, suggestions, currentPlans }) {
                   <h4>Suggested</h4>
                   {plans.length ? <ul>{plans.map((p, i) => <li key={i}><b>{p.name}</b> {[p.price, p.billing].filter(Boolean).join(', ')}{p.details ? <small>{p.details}</small> : null}</li>)}</ul> : <p>No plans found.</p>}
                 </div>
+              </div>
+              <div className="adm-ov">
+                <p>Only set these if you tested the sign-up yourself.</p>
+                <label>Card needed
+                  <select className="field" value={ov[s.id]?.card ?? ''} onChange={(e) => setO(s.id, 'card', e.target.value)}>
+                    <option value="">Keep what the page says</option>
+                    <option value="true">Required</option>
+                    <option value="false">Not needed</option>
+                  </select>
+                </label>
+                <label>Works from Pakistan
+                  <select className="field" value={ov[s.id]?.pakistan ?? ''} onChange={(e) => setO(s.id, 'pakistan', e.target.value)}>
+                    <option value="">I haven’t checked</option>
+                    <option value="true">Works</option>
+                    <option value="false">Blocked</option>
+                  </select>
+                </label>
               </div>
               <div className="adm-actions">
                 <button className="btn" disabled={busy} onClick={() => review(s.id, 'approved')}>Approve and publish</button>

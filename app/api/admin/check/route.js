@@ -10,13 +10,26 @@ const fail = (error, status) => NextResponse.json({ error }, { status });
 
 async function handle(req) {
   if (!isAdmin()) return fail('Please log in again.', 401);
-  const { toolId, pastedText } = await req.json().catch(() => ({}));
+  const { toolId, pastedText, pricingUrl } = await req.json().catch(() => ({}));
   if (!toolId) return fail('Pick a tool first.', 400);
   if (!process.env.GEMINI_API_KEY) return fail('GEMINI_API_KEY is missing on the server.', 503);
 
   const db = adminDb();
   const { data: t } = await db.from('tools').select('id,name,signup_url,pricing_url').eq('id', toolId).maybeSingle();
   if (!t) return fail('That tool was not found.', 404);
+
+  if (typeof pricingUrl === 'string' && pricingUrl.trim()) {
+    let clean;
+    try {
+      const u = new URL(pricingUrl.trim());
+      if (u.protocol !== 'https:') throw new Error('not https');
+      clean = u.toString();
+    } catch {
+      return fail('That address isn’t valid. It must start with https://', 400);
+    }
+    await db.from('tools').update({ pricing_url: clean }).eq('id', t.id); // remembered for next time and for the scheduled checker
+    t.pricing_url = clean;
+  }
 
   let text = null;
   let used = null;
