@@ -4,19 +4,24 @@ import Explorer from '@/components/Explorer';
 export const metadata = { title: 'Browse free AI and developer tools | Zeroly' };
 
 const CATS = ['all', 'text', 'code', 'image', 'video', 'voice', 'design', 'hosting', 'data', 'agents', 'nocode', 'writing', 'research', 'devtools'];
-const SORTS = ['match', 'name', 'verified', 'category'];
+const SORTS = ['match', 'name', 'price', 'verified', 'category'];
 
 export default async function ToolsPage({ searchParams }) {
-  const { data, error } = await supabase.from('tools').select('*').neq('status', 'dead').order('name');
+  const [{ data: tools, error }, { data: planRows }] = await Promise.all([
+    supabase.from('tools').select('*').neq('status', 'dead').order('name'),
+    supabase.from('plans').select('tool_id,name,price,is_free').order('created_at'),
+  ]);
+  const byTool = {};
+  for (const p of planRows ?? []) (byTool[p.tool_id] ||= []).push(p);
+  const data = (tools ?? []).map((t) => ({ ...t, plans: byTool[t.id] ?? [] }));
+
   const cat = String(searchParams?.cat ?? 'all');
   const sort = String(searchParams?.sort ?? 'match');
   const initial = {
     q: String(searchParams?.q ?? ''),
     cat: CATS.includes(cat) ? cat : 'all',
     sort: SORTS.includes(sort) ? sort : 'match',
-    noCard: searchParams?.nocard === '1',
-    pk: searchParams?.pk === '1',
-    api: searchParams?.api === '1',
+    free: searchParams?.free === '1',
     ok: searchParams?.ok === '1',
   };
 
@@ -24,12 +29,12 @@ export default async function ToolsPage({ searchParams }) {
     <>
       <section className="page-head">
         <h1>Tools</h1>
-        <p>Free tiers and plans for AI and developer tools. Filter, sort and compare up to three side by side.</p>
+        <p>Free tiers and plans for AI and developer tools. Filter, sort by price and compare up to three side by side.</p>
       </section>
       {error ? (
         <p className="none">We couldn’t load the tools right now. Refresh the page in a minute.</p>
       ) : (
-        <Explorer tools={data ?? []} initial={initial} />
+        <Explorer tools={data} initial={initial} />
       )}
     </>
   );

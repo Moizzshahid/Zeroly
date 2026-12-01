@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useSaved } from '@/lib/useSaved';
-import { CAT, card, pk } from '@/lib/meta';
+import { CAT, freePlan, paidFrom } from '@/lib/meta';
 import Status from '@/components/Status';
 import ToolLogo from '@/components/ToolLogo';
 
@@ -39,8 +39,8 @@ export default function SavedList({ tools }) {
             <Link href={`/tools/${t.slug}`} className="saved-link">
               <ToolLogo tool={t} />
               <span className="nm"><strong>{t.name}</strong><small>{CAT[t.category]?.label}</small></span>
-              <Status s={card(t.needs_card)} />
-              <Status s={pk(t.works_in_pakistan)} />
+              <Status s={freePlan(t)} />
+              <span className="cl">{paidFrom(t)}</span>
             </Link>
             <button className="btn ghost sm" onClick={() => toggle(t.slug)}>Remove</button>
           </li>

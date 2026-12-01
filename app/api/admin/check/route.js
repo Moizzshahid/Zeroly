@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
 import { isAdmin } from '@/lib/adminAuth';
 import { adminDb } from '@/lib/supabaseAdmin';
-import { pageText, extract } from '@/lib/extract';
+import { resolvePlans, verifyProposal } from '@/lib/extract.mjs';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -27,38 +28,33 @@ async function handle(req) {
     } catch {
       return fail('That address isn’t valid. It must start with https://', 400);
     }
-    await db.from('tools').update({ pricing_url: clean }).eq('id', t.id); // remembered for next time and for the scheduled checker
+    await db.from('tools').update({ pricing_url: clean }).eq('id', t.id);
     t.pricing_url = clean;
   }
 
-  let text = null;
-  let used = null;
-  if (typeof pastedText === 'string' && pastedText.trim().length >= 200) {
-    // You copied the page text yourself from your own browser, so we don't need to fetch it.
-    text = pastedText.trim().slice(0, 20000);
-    used = t.pricing_url || t.signup_url;
-  } else {
-    const origin = new URL(t.signup_url).origin;
-    for (const url of [t.pricing_url, `${origin}/pricing`, t.signup_url].filter(Boolean)) {
-      text = await pageText(url);
-      if (text) { used = url; break; }
-    }
-  }
+  const pasted = typeof pastedText === 'string' && pastedText.trim().length >= 200 ? pastedText.trim().slice(0, 20000) : null;
+  const result = await resolvePlans(t, { pasted, budgetMs: 48000 });
   await db.from('tools').update({ last_checked_at: new Date().toISOString() }).eq('id', t.id);
-  if (!text) return fail(`We couldn’t read ${t.name}’s pricing page. It may block bots or load its prices with JavaScript. Open the page yourself, copy its text, and paste it into the box below the tool list.`, 422);
+  if (result.error) return fail(`${result.error} You can open the page yourself, copy its text, and paste it into the box below the tool list.`, 422);
 
-  let proposed;
-  try {
-    proposed = await extract(t.name, text);
-  } catch (e) {
-    return fail(e.message, 502);
-  }
-  if (!proposed.plans?.length && !proposed.free_limits) return fail('The page was readable, but no plan details were found on it.', 422);
+  // Publish automatically only when every quote is found word for word on the page.
+  const v = verifyProposal(result.text, result.proposed);
+  const proposed = { ...v.cleaned, ...(v.ok ? {} : { review_note: v.reasons.join(' ') }) };
 
   await db.from('change_suggestions').delete().eq('tool_id', t.id).eq('status', 'pending');
-  const { error } = await db.from('change_suggestions').insert({ tool_id: t.id, proposed, evidence_url: used, source_excerpt: text.slice(0, 1500) });
+  const { data: row, error } = await db
+    .from('change_suggestions')
+    .insert({ tool_id: t.id, proposed, evidence_url: result.url, source_excerpt: result.text.slice(0, 1500) })
+    .select('id')
+    .single();
   if (error) return fail('Could not save the suggestion.', 500);
-  return NextResponse.json({ ok: true });
+
+  if (v.ok) {
+    await db.from('change_suggestions').update({ status: 'approved' }).eq('id', row.id).eq('status', 'pending');
+    revalidatePath('/', 'layout');
+    return NextResponse.json({ ok: true, published: true, plans: v.cleaned.plans.length });
+  }
+  return NextResponse.json({ ok: true, published: false });
 }
 
 export async function POST(req) {
@@ -66,7 +62,7 @@ export async function POST(req) {
     return await handle(req);
   } catch (e) {
     console.error('admin check failed:', e);
-    if (e?.name === 'TimeoutError') return fail('Gemini took too long to answer. Try again in a minute, or paste a shorter piece of the pricing text.', 504);
+    if (e?.name === 'TimeoutError') return fail('Gemini took too long to answer. Try again in a minute.', 504);
     return fail(`Server error: ${e?.message || 'unknown'}`, 500);
   }
 }

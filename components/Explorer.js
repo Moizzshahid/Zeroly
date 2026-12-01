@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { search } from '@/lib/search';
-import { CATS, CAT, card, pk, api as apiCell } from '@/lib/meta';
+import { CATS, CAT, freePlan, paidFrom } from '@/lib/meta';
 import Status from '@/components/Status';
 import ToolLogo from '@/components/ToolLogo';
 import { SaveButton } from '@/components/SaveButton';
@@ -12,9 +12,7 @@ import { useSaved } from '@/lib/useSaved';
 export default function Explorer({ tools, initial = {} }) {
   const [q, setQ] = useState(initial.q ?? '');
   const [cat, setCat] = useState(initial.cat ?? 'all');
-  const [hideCard, setHideCard] = useState(!!initial.noCard);
-  const [hidePk, setHidePk] = useState(!!initial.pk);
-  const [needApi, setNeedApi] = useState(!!initial.api);
+  const [onlyFree, setOnlyFree] = useState(!!initial.free);
   const [confirmed, setConfirmed] = useState(!!initial.ok);
   const [sort, setSort] = useState(initial.sort ?? 'match');
   const [picked, setPicked] = useState([]);
@@ -30,34 +28,28 @@ export default function Explorer({ tools, initial = {} }) {
     const p = new URLSearchParams();
     if (q) p.set('q', q);
     if (cat !== 'all') p.set('cat', cat);
-    if (hideCard) p.set('nocard', '1');
-    if (hidePk) p.set('pk', '1');
-    if (needApi) p.set('api', '1');
+    if (onlyFree) p.set('free', '1');
     if (confirmed) p.set('ok', '1');
     if (sort !== 'match') p.set('sort', sort);
     const s = p.toString();
     window.history.replaceState(null, '', s ? `?${s}` : window.location.pathname);
-  }, [q, cat, hideCard, hidePk, needApi, confirmed, sort]);
+  }, [q, cat, onlyFree, confirmed, sort]);
 
   const counts = useMemo(() => tools.reduce((a, t) => ((a[t.category] = (a[t.category] || 0) + 1), a), {}), [tools]);
 
   const results = useMemo(() => {
     let list = search(tools, q).filter(
-      (t) =>
-        (cat === 'all' || t.category === cat) &&
-        !(hideCard && t.needs_card === true) &&
-        !(hidePk && t.works_in_pakistan === false) &&
-        !(needApi && t.has_api !== true) &&
-        !(confirmed && !t.verified)
+      (t) => (cat === 'all' || t.category === cat) && !(onlyFree && t.has_free_plan !== true) && !(confirmed && !t.verified)
     );
     if (sort === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     if (sort === 'verified') list = [...list].sort((a, b) => Number(b.verified) - Number(a.verified) || a.name.localeCompare(b.name));
     if (sort === 'category') list = [...list].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+    if (sort === 'price') list = [...list].sort((a, b) => (a.min_paid_monthly ?? 1e9) - (b.min_paid_monthly ?? 1e9) || a.name.localeCompare(b.name));
     return list;
-  }, [tools, q, cat, hideCard, hidePk, needApi, confirmed, sort]);
+  }, [tools, q, cat, onlyFree, confirmed, sort]);
 
-  const active = [q && `“${q}”`, cat !== 'all' && CAT[cat]?.label, hideCard && 'Hiding card-required', hidePk && 'Hiding blocked in Pakistan', needApi && 'Has an API', confirmed && 'Confirmed only'].filter(Boolean);
-  const clearAll = () => { setQ(''); setCat('all'); setHideCard(false); setHidePk(false); setNeedApi(false); setConfirmed(false); setSort('match'); };
+  const active = [q && `“${q}”`, cat !== 'all' && CAT[cat]?.label, onlyFree && 'Has a free plan', confirmed && 'Confirmed only'].filter(Boolean);
+  const clearAll = () => { setQ(''); setCat('all'); setOnlyFree(false); setConfirmed(false); setSort('match'); };
 
   const compared = picked.map((id) => tools.find((t) => t.id === id)).filter(Boolean);
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length < 3 ? [...p, id] : p));
@@ -79,11 +71,9 @@ export default function Explorer({ tools, initial = {} }) {
             ))}
           </div>
           <div className="grp">
-            <label className="sw"><input type="checkbox" checked={hideCard} onChange={(e) => setHideCard(e.target.checked)} />Hide tools that need a card</label>
-            <label className="sw"><input type="checkbox" checked={hidePk} onChange={(e) => setHidePk(e.target.checked)} />Hide tools blocked in Pakistan</label>
-            <label className="sw"><input type="checkbox" checked={needApi} onChange={(e) => setNeedApi(e.target.checked)} />Has an API</label>
+            <label className="sw"><input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} />Has a free plan</label>
             <label className="sw"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />Confirmed by us only</label>
-            <p className="hint">“Unchecked” means we haven’t confirmed it yet, so those tools stay visible unless you choose Confirmed only.</p>
+            <p className="hint">“Unchecked” means we haven’t read that tool’s plans yet. Plans are read from each tool’s official pricing page.</p>
           </div>
         </details>
       </aside>
@@ -95,6 +85,7 @@ export default function Explorer({ tools, initial = {} }) {
             <select value={sort} onChange={(e) => setSort(e.target.value)}>
               <option value="match">Best match</option>
               <option value="name">Name</option>
+              <option value="price">Cheapest paid plan</option>
               <option value="verified">Confirmed first</option>
               <option value="category">Category</option>
             </select>
@@ -110,12 +101,12 @@ export default function Explorer({ tools, initial = {} }) {
         {results.length === 0 ? (
           <div className="none">
             <p>Nothing matches yet.</p>
-            <p>{active.length ? 'Try removing a filter. Most tools haven’t been checked for card and country details, so strict filters hide a lot.' : 'No tools have been added yet.'}</p>
+            <p>{active.length ? 'Try removing a filter. Many tools haven’t had their plans read yet, so strict filters hide a lot.' : 'No tools have been added yet.'}</p>
             {active.length > 0 && <button className="btn" onClick={clearAll}>Clear all filters</button>}
           </div>
         ) : (
           <div className="tbl">
-            <div className="tr th"><span></span><span>Tool</span><span>Category</span><span>Card</span><span>Pakistan</span><span>Checked</span><span></span></div>
+            <div className="tr th"><span></span><span>Tool</span><span>Category</span><span>Free plan</span><span>Paid from</span><span>Checked</span><span></span></div>
             <ul>
               {results.map((t) => (
                 <li key={t.id} className={picked.includes(t.id) ? 'row sel' : 'row'}>
@@ -125,8 +116,8 @@ export default function Explorer({ tools, initial = {} }) {
                   <Link href={`/tools/${t.slug}`} className="tr">
                     <span className="nm"><ToolLogo tool={t} /><span className="nm-text"><strong>{t.name}</strong><small>{t.description}</small></span></span>
                     <span className="cl">{CAT[t.category]?.label}</span>
-                    <Status s={card(t.needs_card)} />
-                    <Status s={pk(t.works_in_pakistan)} />
+                    <Status s={freePlan(t)} />
+                    <span className="cl">{paidFrom(t)}</span>
                     <span className={t.verified ? 'cl ok' : 'cl'}>{t.verified ? 'Confirmed' : 'Not yet'}</span>
                   </Link>
                   <SaveButton on={saved.includes(t.slug)} onToggle={() => toggleSaved(t.slug)} name={t.name} />
@@ -152,10 +143,9 @@ export default function Explorer({ tools, initial = {} }) {
               <table>
                 <thead><tr><th></th>{compared.map((t) => <th key={t.id}>{t.name}</th>)}</tr></thead>
                 <tbody>
-                  <tr><th>Free limits</th>{compared.map((t) => <td key={t.id}>{t.free_limits ?? 'Not listed'}</td>)}</tr>
-                  <tr><th>Card</th>{compared.map((t) => <td key={t.id}>{card(t.needs_card)[1]}</td>)}</tr>
-                  <tr><th>Pakistan</th>{compared.map((t) => <td key={t.id}>{pk(t.works_in_pakistan)[1]}</td>)}</tr>
-                  <tr><th>API</th>{compared.map((t) => <td key={t.id}>{apiCell(t.has_api)[1]}</td>)}</tr>
+                  <tr><th>Free plan</th>{compared.map((t) => <td key={t.id}>{freePlan(t)[1]}</td>)}</tr>
+                  <tr><th>Paid from</th>{compared.map((t) => <td key={t.id}>{paidFrom(t)}</td>)}</tr>
+                  <tr><th>Plans</th>{compared.map((t) => <td key={t.id}>{t.plans?.length ? t.plans.map((p) => `${p.name}${p.is_free ? ' (free)' : p.price ? ` ${p.price}` : ''}`).join(', ') : 'Not read yet'}</td>)}</tr>
                   <tr><th>Checked by us</th>{compared.map((t) => <td key={t.id}>{t.verified ? 'Yes' : 'Not yet'}</td>)}</tr>
                   <tr><th>Official page</th>{compared.map((t) => <td key={t.id}><a href={t.signup_url} target="_blank" rel="noopener noreferrer">Open</a></td>)}</tr>
                 </tbody>

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { CAT, card, pk, api } from '@/lib/meta';
+import { CAT, freePlan, paidFrom, money } from '@/lib/meta';
 import ToolLogo from '@/components/ToolLogo';
 import { SaveToggle } from '@/components/SaveButton';
 
@@ -9,7 +9,7 @@ export const revalidate = 300;
 
 export async function generateMetadata({ params }) {
   const { data } = await supabase.from('tools').select('name,description').eq('slug', params.slug).maybeSingle();
-  return data ? { title: `${data.name}: free plan and limits | Zeroly`, description: data.description } : {};
+  return data ? { title: `${data.name}: free plan and pricing | Zeroly`, description: data.description } : {};
 }
 
 export default async function ToolPage({ params }) {
@@ -20,6 +20,7 @@ export default async function ToolPage({ params }) {
     supabase.from('tools').select('slug,name,description').eq('category', t.category).neq('id', t.id).neq('status', 'dead').limit(5),
   ]);
   const cat = CAT[t.category];
+  const source = t.pricing_url || t.signup_url;
 
   return (
     <article className="dt">
@@ -41,13 +42,14 @@ export default async function ToolPage({ params }) {
               <ul className="plans">
                 {plans.map((p) => (
                   <li key={p.id}>
-                    <div><strong>{p.name}</strong><span>{[p.price, p.billing].filter(Boolean).join(', ')}</span></div>
+                    <div><strong>{p.name}</strong><span>{p.is_free ? 'Free' : [p.price, p.billing].filter(Boolean).join(', ')}</span></div>
                     {p.details && <p>{p.details}</p>}
+                    {p.evidence && <p className="quote">From the official page: “{p.evidence}”</p>}
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="plans-empty">We haven’t added plan details for {t.name} yet. The official page has the current prices.</p>
+              <p className="plans-empty">We haven’t read plan details for {t.name} yet. The official page has the current prices.</p>
             )}
           </section>
 
@@ -63,20 +65,21 @@ export default async function ToolPage({ params }) {
           )}
         </div>
 
-        <aside className="facts" aria-label="Free plan summary">
-          <h2>Free plan</h2>
+        <aside className="facts" aria-label="Summary">
+          <h2>At a glance</h2>
           <dl>
-            <div><dt>Included</dt><dd>{t.free_limits ?? 'Not listed'}</dd></div>
-            <div><dt>Card</dt><dd>{card(t.needs_card)[1]}</dd></div>
-            <div><dt>Pakistan</dt><dd>{pk(t.works_in_pakistan)[1]}</dd></div>
-            <div><dt>API</dt><dd>{api(t.has_api)[1]}</dd></div>
+            <div><dt>Free plan</dt><dd>{freePlan(t)[1]}</dd></div>
+            <div><dt>Paid plans from</dt><dd>{paidFrom(t)}</dd></div>
+            {t.free_limits && t.verified && <div><dt>Free plan says</dt><dd>{t.free_limits}</dd></div>}
+            {t.needs_card != null && t.verified && <div><dt>Credit card</dt><dd>{t.needs_card ? 'Required' : 'Not needed'}</dd></div>}
             <div><dt>Checked by us</dt><dd>{t.verified && t.last_verified ? t.last_verified : 'Not yet'}</dd></div>
           </dl>
           <p className="facts-note">
-            {t.verified ? 'Confirmed against the official page on the date above.' : 'Not confirmed yet. Check the official page before you sign up.'}
+            {t.verified ? 'Every plan above is quoted from the official pricing page on the date shown.' : 'Not read yet. Check the official page before you sign up.'}
           </p>
           <SaveToggle slug={t.slug} name={t.name} />
           <a className="btn wide" href={t.signup_url} target="_blank" rel="noopener noreferrer">Open {t.name}</a>
+          {t.verified && <a className="src" href={source} target="_blank" rel="noopener noreferrer">See the pricing page we read</a>}
         </aside>
       </div>
     </article>

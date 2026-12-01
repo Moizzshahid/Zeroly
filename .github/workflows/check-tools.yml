@@ -2,22 +2,25 @@ name: Check tool pricing
 
 on:
   schedule:
-    - cron: '0 2 */2 * *'   # every 2 days at 02:00 UTC
-  workflow_dispatch:          # lets you run it by hand from the Actions tab
+    - cron: '0 2 * * *'   # every day at 02:00 UTC
+  workflow_dispatch:       # lets you run it by hand from the Actions tab
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - run: npm ci
+      # A real browser for pricing pages that are built with JavaScript. If this step fails, the checker still runs without it.
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+        continue-on-error: true
       - run: node scripts/check-tools.mjs
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          BATCH_SIZE: '150'   # check every tool on each run
+          BATCH_SIZE: '40'
