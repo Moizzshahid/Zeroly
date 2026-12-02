@@ -18,12 +18,11 @@ export default async function AdminPage() {
   if (!isAdmin()) return <AdminLogin />;
 
   const db = adminDb();
-  const [{ data: tools }, { data: suggestions }] = await Promise.all([
-    db.from('tools').select('id,name').order('name'),
+  const [{ data: tools }, { data: suggestions }, { data: plans }] = await Promise.all([
+    db.from('tools').select('id,name,verified,category').order('name'),
     db.from('change_suggestions').select('id,tool_id,proposed,evidence_url,created_at,tools(name,slug)').eq('status', 'pending').order('created_at'),
+    db.from('plans').select('tool_id,name,price,billing,details,is_free').order('created_at'),
   ]);
-  const ids = (suggestions ?? []).map((s) => s.tool_id);
-  const { data: plans } = ids.length ? await db.from('plans').select('tool_id,name,price,billing').in('tool_id', ids) : { data: [] };
 
-  return <AdminPanel tools={tools ?? []} suggestions={suggestions ?? []} currentPlans={plans ?? []} />;
+  return <AdminPanel tools={tools ?? []} suggestions={suggestions ?? []} allPlans={plans ?? []} />;
 }

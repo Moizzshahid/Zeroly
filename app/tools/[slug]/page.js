@@ -75,7 +75,7 @@ export default async function ToolPage({ params }) {
             <div><dt>Checked by us</dt><dd>{t.verified && t.last_verified ? t.last_verified : 'Not yet'}</dd></div>
           </dl>
           <p className="facts-note">
-            {t.verified ? 'Every plan above is quoted from the official pricing page on the date shown.' : 'Not read yet. Check the official page before you sign up.'}
+            {!t.verified ? 'Not read yet. Check the official page before you sign up.' : plans?.length && plans.every((p) => p.evidence) ? 'Every plan above is quoted from the official pricing page on the date shown.' : 'These plans were checked by the site owner against the official page on the date shown.'}
           </p>
           <SaveToggle slug={t.slug} name={t.name} />
           <a className="btn wide" href={t.signup_url} target="_blank" rel="noopener noreferrer">Open {t.name}</a>

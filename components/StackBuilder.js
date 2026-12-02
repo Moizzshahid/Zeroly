@@ -13,6 +13,13 @@ const GOALS = [
     ['Sign-in', ['clerk', 'appwrite', 'firebase']],
     ['AI model', ['google-ai-studio', 'groq', 'openrouter']],
   ] },
+  { name: 'A paid SaaS product', slots: [
+    ['Payments', ['stripe', 'lemon-squeezy', 'polar', 'paddle']],
+    ['Sign-in', ['clerk', 'auth0', 'better-auth', 'kinde']],
+    ['Hosting', ['vercel', 'railway', 'netlify']],
+    ['Database', ['supabase', 'neon', 'turso']],
+    ['Email', ['resend', 'brevo', 'mailerlite']],
+  ] },
   { name: 'An AI chatbot', slots: [
     ['Model API', ['google-ai-studio', 'groq', 'openrouter', 'cerebras']],
     ['Memory', ['chroma', 'qdrant-cloud', 'pinecone']],
