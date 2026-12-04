@@ -8,7 +8,7 @@ export const revalidate = 300;
 
 export default async function Home() {
   const [{ data }, { data: planRows }] = await Promise.all([
-    supabase.from('tools').select('id,slug,name,category,description,signup_url,verified,has_free_plan,min_paid_monthly').neq('status', 'dead'),
+    supabase.from('tools').select('id,slug,name,category,description,signup_url,logo_url,verified,has_free_plan,min_paid_monthly').neq('status', 'dead'),
     supabase.from('plans').select('tool_id,name,price,price_monthly,is_free').order('created_at'),
   ]);
   const tools = data ?? [];

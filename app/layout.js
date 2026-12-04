@@ -12,7 +12,7 @@ export const metadata = {
 };
 
 export default async function RootLayout({ children }) {
-  const { data } = await supabase.from('tools').select('slug,name,category,description,signup_url').neq('status', 'dead');
+  const { data } = await supabase.from('tools').select('slug,name,category,description,signup_url,logo_url').neq('status', 'dead');
 
   return (
     <html lang="en">

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { isAdmin } from '@/lib/adminAuth';
 import { adminDb } from '@/lib/supabaseAdmin';
-import { resolvePlans, verifyProposal } from '@/lib/extract.mjs';
+import { resolvePlans, verifyProposal, reviewReasons, rootDomain } from '@/lib/extract.mjs';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -39,7 +39,15 @@ async function handle(req) {
 
   // Publish automatically only when every quote is found word for word on the page.
   const v = verifyProposal(result.text, result.proposed);
-  const proposed = { ...v.cleaned, ...(v.ok ? {} : { review_note: v.reasons.join(' ') }) };
+  const [{ data: allTools }, { data: current }] = await Promise.all([
+    db.from('tools').select('signup_url'),
+    db.from('plans').select('name,price_monthly').eq('tool_id', t.id),
+  ]);
+  const root = rootDomain(t.signup_url);
+  const siblingCount = (allTools ?? []).filter((x) => rootDomain(x.signup_url) === root).length;
+  const reasons = [...v.reasons, ...reviewReasons({ tool: t, text: result.text, cleaned: v.cleaned, siblingCount, current: current ?? [] })];
+  const ok = reasons.length === 0;
+  const proposed = { ...v.cleaned, ...(ok ? {} : { review_note: reasons.join(' ') }) };
 
   await db.from('change_suggestions').delete().eq('tool_id', t.id).eq('status', 'pending');
   const { data: row, error } = await db
@@ -49,7 +57,7 @@ async function handle(req) {
     .single();
   if (error) return fail('Could not save the suggestion.', 500);
 
-  if (v.ok) {
+  if (ok) {
     await db.from('change_suggestions').update({ status: 'approved' }).eq('id', row.id).eq('status', 'pending');
     revalidatePath('/', 'layout');
     return NextResponse.json({ ok: true, published: true, plans: v.cleaned.plans.length });

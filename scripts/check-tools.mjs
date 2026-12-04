@@ -1,7 +1,7 @@
 // Scheduled checker. Reads pricing pages, verifies every quote in code, and publishes automatically
 // only when everything matches the page word for word. Anything doubtful is queued for your review.
 import { createClient } from '@supabase/supabase-js';
-import { resolvePlans, verifyProposal, probe, UA } from '../lib/extract.mjs';
+import { resolvePlans, verifyProposal, reviewReasons, rootDomain, probe, UA } from '../lib/extract.mjs';
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY } = process.env;
 const BATCH = Number(process.env.BATCH_SIZE || 40);
@@ -52,6 +52,7 @@ const { data: tools, error } = await db
   .limit(BATCH);
 if (error) throw error;
 
+const { data: allTools } = await db.from('tools').select('signup_url');
 const stats = { published: 0, review: 0, same: 0, unreadable: 0, failed: 0 };
 
 for (const t of tools) {
@@ -69,10 +70,14 @@ for (const t of tools) {
   if (r.error) { stats.unreadable++; console.log(`SKIP    ${t.name}: ${r.error}`); continue; }
 
   const v = verifyProposal(r.text, r.proposed);
-  const { data: current } = await db.from('plans').select('name,price').eq('tool_id', t.id);
-  if (t.verified && key(current) === key(v.cleaned.plans) && v.ok) { stats.same++; console.log(`SAME    ${t.name}`); await sleep(2500); continue; }
+  const { data: current } = await db.from('plans').select('name,price,price_monthly').eq('tool_id', t.id);
+  const root = rootDomain(t.signup_url);
+  const siblingCount = (allTools ?? []).filter((x) => rootDomain(x.signup_url) === root).length;
+  const reasons = [...v.reasons, ...reviewReasons({ tool: t, text: r.text, cleaned: v.cleaned, siblingCount, current: current ?? [] })];
+  const ok = reasons.length === 0;
+  if (t.verified && key(current) === key(v.cleaned.plans) && ok) { stats.same++; console.log(`SAME    ${t.name}`); await sleep(2500); continue; }
 
-  const proposed = { ...v.cleaned, ...(v.ok ? {} : { review_note: v.reasons.join(' ') }) };
+  const proposed = { ...v.cleaned, ...(ok ? {} : { review_note: reasons.join(' ') }) };
   await db.from('change_suggestions').delete().eq('tool_id', t.id).eq('status', 'pending');
   const { data: row } = await db
     .from('change_suggestions')
@@ -80,13 +85,13 @@ for (const t of tools) {
     .select('id')
     .single();
 
-  if (v.ok && row) {
+  if (ok && row) {
     await db.from('change_suggestions').update({ status: 'approved' }).eq('id', row.id).eq('status', 'pending');
     stats.published++;
     console.log(`PUBLISH ${t.name}: ${v.cleaned.plans.length} plans, every quote matched the page`);
   } else {
     stats.review++;
-    console.log(`REVIEW  ${t.name}: ${v.reasons.join(' ')}`);
+    console.log(`REVIEW  ${t.name}: ${reasons.join(' ')}`);
   }
   await sleep(2500);
 }

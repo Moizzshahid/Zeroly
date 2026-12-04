@@ -5,7 +5,7 @@ export const revalidate = 300;
 export const metadata = { title: 'Your saved tools | Zeroly' };
 
 export default async function SavedPage() {
-  const { data } = await supabase.from('tools').select('slug,name,category,signup_url,has_free_plan,min_paid_monthly').neq('status', 'dead');
+  const { data } = await supabase.from('tools').select('slug,name,category,signup_url,logo_url,has_free_plan,min_paid_monthly').neq('status', 'dead');
   return (
     <>
       <section className="page-head">

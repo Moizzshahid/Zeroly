@@ -28,3 +28,8 @@ Open `/admin` on your site. It needs four server-side environment variables (set
 `ADMIN_PASSWORD`, `ADMIN_SECRET` (a long random string), `SUPABASE_SERVICE_ROLE_KEY` and `GEMINI_API_KEY`.
 
 Pick a tool, the assistant reads its pricing page and suggests the plans, and nothing goes live until you approve it.
+
+## Logos
+
+Product logos in `public/logos` come from the open-source Simple Icons set (CC0). The brands themselves belong to their owners.
+Anything else uses the tool's own website icon, or a logo you upload in `/admin` (Logo tab).

@@ -455,3 +455,11 @@ code { font-size: .9em; background: var(--raised); padding: 1px 6px; border-radi
 .adm-pick input { accent-color: #ececee; width: 16px; height: 16px; cursor: pointer; }
 .adm-item-head { justify-content: flex-start; }
 .adm-item-head h3 { margin-right: auto; }
+
+.adm-logo-now, .adm-logo-new { display: flex; align-items: center; gap: 14px; margin: 4px 0 14px; color: var(--mute); font-size: .92rem; }
+.adm-logo-new .logo img { width: 70%; height: 70%; object-fit: contain; }
+.adm-help ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.adm-help li { display: flex; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.adm-help li span { flex: 1; font-weight: 500; }
+.adm-help li a { color: var(--mute); font-size: .9rem; text-underline-offset: 3px; }
+.adm-help li a:hover { color: var(--text); }

@@ -29,7 +29,7 @@ export default async function ChangesPage({ searchParams }) {
   const show = ['changed', 'added'].includes(searchParams?.show) ? searchParams.show : 'all';
   let query = supabase
     .from('plan_changes')
-    .select('id,kind,changed_at,old_free,new_free,old_plans,new_plans,tools(name,slug,signup_url)')
+    .select('id,kind,changed_at,old_free,new_free,old_plans,new_plans,tools(name,slug,signup_url,logo_url)')
     .order('changed_at', { ascending: false })
     .limit(80);
   if (show !== 'all') query = query.eq('kind', show);
@@ -59,7 +59,7 @@ export default async function ChangesPage({ searchParams }) {
             const lines = describe(c);
             return (
               <li key={c.id}>
-                <ToolLogo tool={{ name: c.tools?.name ?? '?', slug: c.tools?.slug, signup_url: c.tools?.signup_url }} size={44} />
+                <ToolLogo tool={{ name: c.tools?.name ?? '?', slug: c.tools?.slug, signup_url: c.tools?.signup_url, logo_url: c.tools?.logo_url }} size={44} />
                 <div>
                   <div className="feed-head">
                     <Link href={`/tools/${c.tools?.slug}`}>{c.tools?.name}</Link>

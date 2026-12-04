@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CATS } from '@/lib/meta';
+import ToolLogo from '@/components/ToolLogo';
 
 async function post(url, body) {
   let res;
@@ -41,6 +42,24 @@ async function toJpeg(file) {
   throw new Error('That screenshot is too large. Try a smaller one.');
 }
 
+// Logos stay small: SVGs are sent as they are, other images are shrunk to 256 px.
+async function toLogo(file) {
+  if (file.type === 'image/svg+xml') {
+    const text = await file.text();
+    if (text.length > 400_000) throw new Error('That SVG is too large.');
+    return { b64: btoa(unescape(encodeURIComponent(text))), url: URL.createObjectURL(file), mime: 'image/svg+xml' };
+  }
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Use a PNG, JPG, WebP or SVG image.');
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 256 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width * scale));
+  c.height = Math.max(1, Math.round(bmp.height * scale));
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const url = c.toDataURL('image/png');
+  return { b64: url.split(',')[1], url, mime: 'image/png' };
+}
+
 const planLine = (p) => [p.name, p.is_free ? 'Free' : [p.price, p.billing].filter(Boolean).join(' '), p.details ?? ''].join(' | ').replace(/( \| )+$/, '');
 
 export default function AdminPanel({ tools, suggestions, allPlans }) {
@@ -57,6 +76,9 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
   const [summary, setSummary] = useState('');
   const [toolsText, setToolsText] = useState('');
   const [sel, setSel] = useState([]);
+  const [logo, setLogo] = useState(null);
+  const modeRef = useRef('auto');
+  useEffect(() => { modeRef.current = mode; }, [mode]);
 
   const read = tools.filter((t) => t.verified).length;
   const say = (ok, text) => setMsg({ kind: ok ? 'good' : 'bad', text });
@@ -65,14 +87,18 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
     try { setShot(await toJpeg(file)); setMsg(null); } catch (e) { say(false, e.message || 'We couldn’t read that image.'); }
   };
 
-  // Paste a screenshot straight from the clipboard.
+  const loadLogo = async (file) => {
+    try { setLogo(await toLogo(file)); setMsg(null); } catch (e) { say(false, e.message || 'We couldn’t read that image.'); }
+  };
+
+  // Paste a screenshot (or, in the Logo tab, a logo) straight from the clipboard.
   useEffect(() => {
     const onPaste = (e) => {
       const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/'));
       if (!f) return;
       e.preventDefault();
-      setMode('shot');
-      loadShot(f);
+      if (modeRef.current === 'logo') loadLogo(f);
+      else { setMode('shot'); loadShot(f); }
     };
     document.addEventListener('paste', onPaste);
     return () => document.removeEventListener('paste', onPaste);
@@ -99,6 +125,16 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
     if (r.ok) { say(true, 'Saved and published. The tool page and the totals are updated.'); setPlanText(''); setSummary(''); setFreeToUse(false); router.refresh(); }
     else say(false, r.error);
   });
+
+  const uploadLogo = () => run(async () => {
+    const r = await post('/api/admin/logo', { toolId, image: logo.b64, mime: logo.mime });
+    if (r.ok) { say(true, 'Logo saved. It now shows for this tool everywhere on the site.'); setLogo(null); router.refresh(); }
+    else say(false, r.error);
+  });
+
+  const fillIn = (id) => { setToolId(id); setMode('shot'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const needsHelp = tools.filter((t) => !t.verified && t.last_checked_at);
+  const current = tools.find((t) => t.id === toolId);
 
   const loadCurrent = () => {
     const cur = allPlans.filter((p) => p.tool_id === toolId);
@@ -149,6 +185,7 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
           <button role="tab" aria-selected={mode === 'auto'} onClick={() => setMode('auto')}>Read the pricing page</button>
           <button role="tab" aria-selected={mode === 'shot'} onClick={() => setMode('shot')}>From a screenshot</button>
           <button role="tab" aria-selected={mode === 'hand'} onClick={() => setMode('hand')}>Write by hand</button>
+          <button role="tab" aria-selected={mode === 'logo'} onClick={() => setMode('logo')}>Logo</button>
         </div>
 
         {mode === 'auto' && (
@@ -200,6 +237,19 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
           </div>
         )}
 
+        {mode === 'logo' && (
+          <div>
+            <p>Upload the tool’s real logo (PNG, JPG, WebP or SVG, under 400 KB). You can also copy an image and press <kbd>Ctrl</kbd> <kbd>V</kbd> here. It replaces the logo everywhere on the site.</p>
+            {current && <div className="adm-logo-now"><ToolLogo tool={current} size={48} /><span>Current logo for {current.name}</span></div>}
+            <label className="adm-file">
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={(e) => e.target.files?.[0] && loadLogo(e.target.files[0])} />
+              Choose a logo file
+            </label>
+            {logo && <div className="adm-logo-new"><span className="logo" style={{ width: 64, height: 64 }}><img src={logo.url} alt="New logo preview" /></span><span>New logo</span></div>}
+            <button className="btn" onClick={uploadLogo} disabled={busy || !toolId || !logo}>{busy ? 'Uploading' : 'Save logo'}</button>
+          </div>
+        )}
+
         {msg && <p className={`adm-msg ${msg.kind}`} role="status">{msg.text}</p>}
       </div>
 
@@ -209,6 +259,22 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
         <textarea className="field" rows={6} value={toolsText} onChange={(e) => setToolsText(e.target.value)} placeholder={'Linear | https://linear.app | devtools | Issue tracking for software teams\nCal.com | https://cal.com | productivity | Open-source scheduling'} aria-label="New tools" />
         <button className="btn" onClick={addTools} disabled={busy || !toolsText.trim()}>{busy ? 'Adding' : 'Add tools'}</button>
       </details>
+
+      {needsHelp.length > 0 && (
+        <details className="adm-box adm-add adm-help">
+          <summary>Couldn’t be read automatically ({needsHelp.length})</summary>
+          <p>The robot tried these and couldn’t read their pricing page, usually because the site blocks automated visitors. Open the page yourself, then use a screenshot or paste the text.</p>
+          <ul>
+            {needsHelp.slice(0, 60).map((t) => (
+              <li key={t.id}>
+                <span>{t.name}</span>
+                <a href={t.pricing_url || t.signup_url} target="_blank" rel="noopener noreferrer">Open page</a>
+                <button className="btn ghost sm" onClick={() => fillIn(t.id)}>Fill in</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       <div className="adm-title-row">
         <h2 className="adm-title">Waiting for your review ({suggestions.length})</h2>
