@@ -78,6 +78,9 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
   const [sel, setSel] = useState([]);
   const [logo, setLogo] = useState(null);
   const modeRef = useRef('auto');
+  const [guide, setGuide] = useState(null);
+  const [gBusy, setGBusy] = useState(false);
+  const guideRef = useRef(null);
   useEffect(() => { modeRef.current = mode; }, [mode]);
 
   const read = tools.filter((t) => t.verified).length;
@@ -85,6 +88,22 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
 
   const loadShot = async (file) => {
     try { setShot(await toJpeg(file)); setMsg(null); } catch (e) { say(false, e.message || 'We couldn’t read that image.'); }
+  };
+
+  const runGuidedShot = async (file) => {
+    const id = guideRef.current;
+    if (!id) return;
+    setGBusy(true);
+    setMsg(null);
+    try {
+      const img = await toJpeg(file);
+      const r = await post('/api/admin/screenshot', { toolId: id, image: img.b64 });
+      if (r.ok) router.refresh(); else say(false, r.error);
+    } catch (e) {
+      say(false, e.message || 'We couldn’t read that image.');
+    } finally {
+      setGBusy(false);
+    }
   };
 
   const loadLogo = async (file) => {
@@ -97,7 +116,8 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
       const f = [...(e.clipboardData?.files ?? [])].find((x) => x.type.startsWith('image/'));
       if (!f) return;
       e.preventDefault();
-      if (modeRef.current === 'logo') loadLogo(f);
+      if (guideRef.current) runGuidedShot(f);
+      else if (modeRef.current === 'logo') loadLogo(f);
       else { setMode('shot'); loadShot(f); }
     };
     document.addEventListener('paste', onPaste);
@@ -135,6 +155,18 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
   const fillIn = (id) => { setToolId(id); setMode('shot'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const needsHelp = tools.filter((t) => !t.verified && t.last_checked_at);
   const current = tools.find((t) => t.id === toolId);
+  const gTool = guide ? tools.find((t) => t.id === guide.ids[guide.i]) : null;
+  const gSug = gTool ? suggestions.find((s) => s.tool_id === gTool.id) : null;
+  guideRef.current = gTool?.id ?? null;
+  const nextGuide = () => setGuide((g) => (g && g.i + 1 < g.ids.length ? { ...g, i: g.i + 1 } : null));
+  const guideFree = () => run(async () => {
+    const r = await post('/api/admin/manual', { toolId: gTool.id, freeToUse: true });
+    if (r.ok) { router.refresh(); nextGuide(); } else say(false, r.error);
+  });
+  const guideReview = (status) => run(async () => {
+    const r = await post('/api/admin/review', { ids: [gSug.id], status });
+    if (r.ok) { router.refresh(); nextGuide(); } else say(false, r.error);
+  });
 
   const loadCurrent = () => {
     const cur = allPlans.filter((p) => p.tool_id === toolId);
@@ -170,6 +202,48 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
         </div>
         <button className="btn ghost sm" onClick={logout}>Log out</button>
       </div>
+
+      {!guide && needsHelp.length > 0 && (
+        <div className="adm-box adm-cta">
+          <div>
+            <h2>{needsHelp.length} tools need a hand</h2>
+            <p>Their sites block automated readers. Guided mode walks you through them one by one, about 20 seconds each.</p>
+          </div>
+          <button className="btn" onClick={() => setGuide({ ids: needsHelp.map((t) => t.id), i: 0 })}>Start guided mode</button>
+        </div>
+      )}
+
+      {guide && gTool && (
+        <div className="adm-box adm-guide">
+          <p className="adm-stats">Tool {guide.i + 1} of {guide.ids.length}</p>
+          <h2>{gTool.name}</h2>
+          <ol>
+            <li><a href={gTool.pricing_url || gTool.signup_url} target="_blank" rel="noopener noreferrer">Open its pricing page</a> in a new tab.</li>
+            <li>Screenshot the plans (Windows: <kbd>Win</kbd> <kbd>Shift</kbd> <kbd>S</kbd>).</li>
+            <li>Come back here and press <kbd>Ctrl</kbd> <kbd>V</kbd>. It reads the screenshot by itself.</li>
+          </ol>
+          {gBusy && <p className="adm-msg" role="status">Reading your screenshot…</p>}
+          {msg && <p className={`adm-msg ${msg.kind}`} role="status">{msg.text}</p>}
+          {gSug && (
+            <div className="adm-guide-res">
+              <h4>What we read. Compare it with your screenshot:</h4>
+              {gSug.proposed?.review_note && <p className="adm-note">{gSug.proposed.review_note}</p>}
+              <ul>
+                {(gSug.proposed?.plans ?? []).map((p, i) => <li key={i}><b>{p.name}</b> {p.is_free ? 'Free' : [p.price, p.billing].filter(Boolean).join(', ')}</li>)}
+              </ul>
+              <div className="adm-actions">
+                <button className="btn" disabled={busy} onClick={() => guideReview('approved')}>Approve and next</button>
+                <button className="btn ghost" disabled={busy} onClick={() => guideReview('rejected')}>Reject and next</button>
+              </div>
+            </div>
+          )}
+          <div className="adm-actions adm-guide-foot">
+            <button className="btn ghost sm" onClick={guideFree} disabled={busy}>This tool is free to use</button>
+            <button className="btn ghost sm" onClick={nextGuide}>Skip</button>
+            <button className="btn ghost sm" onClick={() => setGuide(null)}>Stop</button>
+          </div>
+        </div>
+      )}
 
       <div className="adm-box">
         <h2>Fill in a tool’s plans</h2>
@@ -250,7 +324,7 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
           </div>
         )}
 
-        {msg && <p className={`adm-msg ${msg.kind}`} role="status">{msg.text}</p>}
+        {msg && !guide && <p className={`adm-msg ${msg.kind}`} role="status">{msg.text}</p>}
       </div>
 
       <details className="adm-box adm-add">
