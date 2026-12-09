@@ -3,12 +3,13 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import CommandPalette, { PaletteButton } from '@/components/CommandPalette';
 import SavedLink from '@/components/SavedLink';
+import Logo from '@/components/Logo';
 
 export const revalidate = 300;
 
 export const metadata = {
   title: 'Zeroly: every free plan, in one place',
-  description: 'Free tiers, limits and plans for AI and developer tools, with a clear flag on what has been checked and what hasn’t.',
+  description: 'Free plans and prices for AI and developer tools, side by side.',
 };
 
 export default async function RootLayout({ children }) {
@@ -25,9 +26,10 @@ export default async function RootLayout({ children }) {
       <body>
         <header className="nav">
           <div className="nav-in">
-            <Link href="/" className="brand">Zeroly</Link>
+            <Link href="/" className="brand" aria-label="Zeroly home"><Logo /></Link>
             <nav aria-label="Main">
               <Link href="/tools">Tools</Link>
+              <Link href="/models">API prices</Link>
               <Link href="/changes">Changes</Link>
               <SavedLink />
               <Link href="/#stack">Plan a stack</Link>
@@ -37,8 +39,18 @@ export default async function RootLayout({ children }) {
         </header>
         <main>{children}</main>
         <footer className="foot">
-          <p>Zeroly</p>
-          <p>Free tiers change often. Confirm on the tool’s own pricing page before you rely on one.</p>
+          <div className="foot-main">
+            <Link href="/" className="brand" aria-label="Zeroly home"><Logo size={18} /></Link>
+            <p>Free plans and prices for AI and developer tools. Built by Moiz Shahid.</p>
+            <p className="foot-small">Prices change. Check the official page before you pay.</p>
+          </div>
+          <nav aria-label="Footer">
+            <Link href="/tools">Tools</Link>
+            <Link href="/models">API prices</Link>
+            <Link href="/changes">Changes</Link>
+            <a href="https://github.com/Moizzshahid/Zeroly" target="_blank" rel="noopener noreferrer">Star on GitHub</a>
+            <a href="https://moizzshahid.github.io/portfolio" target="_blank" rel="noopener noreferrer">Portfolio</a>
+          </nav>
         </footer>
         <CommandPalette tools={data ?? []} />
       </body>

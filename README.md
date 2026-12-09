@@ -33,3 +33,12 @@ Pick a tool, the assistant reads its pricing page and suggests the plans, and no
 
 Product logos in `public/logos` come from the open-source Simple Icons set (CC0). The brands themselves belong to their owners.
 Anything else uses the tool's own website icon, or a logo you upload in `/admin` (Logo tab).
+
+## API prices
+
+`/models` shows model prices from OpenRouter's public Models API. `scripts/sync-model-prices.mjs` refreshes them daily from the same
+GitHub workflow as the plan checker, and the admin page has a "Refresh now" button.
+
+## Logo
+
+`components/Logo.js` and `app/icon.svg` are placeholders. Replace both with your own artwork.

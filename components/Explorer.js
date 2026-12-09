@@ -73,7 +73,7 @@ export default function Explorer({ tools, initial = {} }) {
           <div className="grp">
             <label className="sw"><input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} />Has a free plan</label>
             <label className="sw"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />Confirmed by us only</label>
-            <p className="hint">“Unchecked” means we haven’t read that tool’s plans yet. Plans are read from each tool’s official pricing page.</p>
+            <p className="hint">“Unchecked” means we haven’t read that tool’s plans yet.</p>
           </div>
         </details>
       </aside>
@@ -101,7 +101,7 @@ export default function Explorer({ tools, initial = {} }) {
         {results.length === 0 ? (
           <div className="none">
             <p>Nothing matches yet.</p>
-            <p>{active.length ? 'Try removing a filter. Many tools haven’t had their plans read yet, so strict filters hide a lot.' : 'No tools have been added yet.'}</p>
+            <p>{active.length ? 'Try removing a filter. Many tools haven’t been read yet, so strict filters hide a lot.' : 'No tools have been added yet.'}</p>
             {active.length > 0 && <button className="btn" onClick={clearAll}>Clear all filters</button>}
           </div>
         ) : (

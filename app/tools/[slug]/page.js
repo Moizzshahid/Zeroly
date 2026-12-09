@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import { CAT, freePlan, paidFrom, money } from '@/lib/meta';
 import ToolLogo from '@/components/ToolLogo';
 import { SaveToggle } from '@/components/SaveButton';
+import ReportButton from '@/components/ReportButton';
 
 export const revalidate = 300;
 
@@ -49,7 +50,7 @@ export default async function ToolPage({ params }) {
                 ))}
               </ul>
             ) : (
-              <p className="plans-empty">We haven’t read plan details for {t.name} yet. The official page has the current prices.</p>
+              <p className="plans-empty">We haven’t read {t.name}’s plans yet. The official page has the current prices.</p>
             )}
           </section>
 
@@ -75,11 +76,12 @@ export default async function ToolPage({ params }) {
             <div><dt>Checked by us</dt><dd>{t.verified && t.last_verified ? t.last_verified : 'Not yet'}</dd></div>
           </dl>
           <p className="facts-note">
-            {!t.verified ? 'Not read yet. Check the official page before you sign up.' : plans?.length && plans.every((p) => p.evidence) ? 'Every plan above is quoted from the official pricing page on the date shown.' : 'These plans were checked by the site owner against the official page on the date shown.'}
+            {!t.verified ? 'Not checked yet. Look at the official page before you sign up.' : plans?.length && plans.every((p) => p.evidence) ? 'Quoted from the official pricing page on the date shown.' : 'Checked by the site owner against the official page on the date shown.'}
           </p>
           <SaveToggle slug={t.slug} name={t.name} />
           <a className="btn wide" href={t.signup_url} target="_blank" rel="noopener noreferrer">Open {t.name}</a>
           {t.verified && <a className="src" href={source} target="_blank" rel="noopener noreferrer">See the pricing page we read</a>}
+          <ReportButton slug={t.slug} name={t.name} />
         </aside>
       </div>
     </article>

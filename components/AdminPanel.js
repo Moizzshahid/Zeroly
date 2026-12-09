@@ -62,7 +62,7 @@ async function toLogo(file) {
 
 const planLine = (p) => [p.name, p.is_free ? 'Free' : [p.price, p.billing].filter(Boolean).join(' '), p.details ?? ''].join(' | ').replace(/( \| )+$/, '');
 
-export default function AdminPanel({ tools, suggestions, allPlans }) {
+export default function AdminPanel({ tools, suggestions, allPlans, modelInfo, reports }) {
   const router = useRouter();
   const [toolId, setToolId] = useState('');
   const [mode, setMode] = useState('auto');
@@ -144,6 +144,17 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
     const r = await post('/api/admin/manual', { toolId, planText, freeToUse, summary });
     if (r.ok) { say(true, 'Saved and published. The tool page and the totals are updated.'); setPlanText(''); setSummary(''); setFreeToUse(false); router.refresh(); }
     else say(false, r.error);
+  });
+
+  const refreshModels = () => run(async () => {
+    const r = await post('/api/admin/models', {});
+    if (r.ok) { say(true, `API prices updated: ${r.models} models, ${r.changed} price changes.`); router.refresh(); }
+    else say(false, r.error);
+  });
+
+  const markDone = (id) => run(async () => {
+    const r = await post('/api/admin/reports', { id });
+    if (r.ok) router.refresh(); else say(false, r.error);
   });
 
   const uploadLogo = () => run(async () => {
@@ -333,6 +344,31 @@ export default function AdminPanel({ tools, suggestions, allPlans }) {
         <textarea className="field" rows={6} value={toolsText} onChange={(e) => setToolsText(e.target.value)} placeholder={'Linear | https://linear.app | devtools | Issue tracking for software teams\nCal.com | https://cal.com | productivity | Open-source scheduling'} aria-label="New tools" />
         <button className="btn" onClick={addTools} disabled={busy || !toolsText.trim()}>{busy ? 'Adding' : 'Add tools'}</button>
       </details>
+
+      <div className="adm-box adm-cta">
+        <div>
+          <h2>API prices</h2>
+          <p>{modelInfo?.count ? `${modelInfo.count} models, last updated ${new Date(modelInfo.updated).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. They refresh every day by themselves.` : 'No prices yet. Refresh to load them now.'}</p>
+        </div>
+        <button className="btn" onClick={refreshModels} disabled={busy}>{busy ? 'Working' : 'Refresh now'}</button>
+      </div>
+
+      {reports?.length > 0 && (
+        <details className="adm-box adm-add adm-help" open>
+          <summary>Reports from visitors ({reports.length})</summary>
+          <ul>
+            {reports.map((r) => (
+              <li key={r.id} className="adm-report">
+                <div>
+                  <strong>{r.tools?.slug ? <Link href={`/tools/${r.tools.slug}`}>{r.tools.name}</Link> : r.tools?.name}</strong>
+                  <p>{r.message}</p>
+                </div>
+                <button className="btn ghost sm" onClick={() => markDone(r.id)} disabled={busy}>Done</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       {needsHelp.length > 0 && (
         <details className="adm-box adm-add adm-help">

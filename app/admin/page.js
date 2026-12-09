@@ -18,11 +18,21 @@ export default async function AdminPage() {
   if (!isAdmin()) return <AdminLogin />;
 
   const db = adminDb();
-  const [{ data: tools }, { data: suggestions }, { data: plans }] = await Promise.all([
+  const [{ data: tools }, { data: suggestions }, { data: plans }, { data: latest, count: modelCount }, { data: reports }] = await Promise.all([
     db.from('tools').select('id,name,slug,verified,category,last_checked_at,signup_url,pricing_url,logo_url').order('name'),
     db.from('change_suggestions').select('id,tool_id,proposed,evidence_url,created_at,tools(name,slug)').eq('status', 'pending').order('created_at'),
     db.from('plans').select('tool_id,name,price,billing,details,is_free').order('created_at'),
+    db.from('llm_models').select('updated_at', { count: 'exact' }).eq('active', true).order('updated_at', { ascending: false }).limit(1),
+    db.from('tool_reports').select('id,message,created_at,tools(name,slug)').eq('status', 'new').order('created_at'),
   ]);
 
-  return <AdminPanel tools={tools ?? []} suggestions={suggestions ?? []} allPlans={plans ?? []} />;
+  return (
+    <AdminPanel
+      tools={tools ?? []}
+      suggestions={suggestions ?? []}
+      allPlans={plans ?? []}
+      modelInfo={{ count: modelCount ?? 0, updated: latest?.[0]?.updated_at ?? null }}
+      reports={reports ?? []}
+    />
+  );
 }

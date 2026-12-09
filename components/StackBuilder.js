@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import ToolLogo from '@/components/ToolLogo';
 import { search } from '@/lib/search';
@@ -57,6 +57,11 @@ const GOALS = [
 ];
 
 // The plans we can choose between for one tool. Price is per month in US dollars (null = not listed).
+const encode = (obj) => btoa(unescape(encodeURIComponent(JSON.stringify(obj)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const decode = (s) => {
+  try { return JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/'))))); } catch { return null; }
+};
+
 function planOptions(plans) {
   if (!plans?.length) return [{ key: '_free', label: 'Free tier (plan details not read yet)', price: 0, confirmed: false }];
   return plans.map((p) => ({
@@ -78,6 +83,20 @@ export default function StackBuilder({ tools, plans = {} }) {
   const [budget, setBudget] = useState('');
   const [q, setQ] = useState('');
   const [copied, setCopied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  // Open a stack someone shared with you.
+  useEffect(() => {
+    const raw = new URLSearchParams(window.location.search).get('s');
+    const d = raw ? decode(raw) : null;
+    if (!d || typeof d !== 'object') return;
+    const strings = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => typeof v === 'string' && k.length < 80 && v.length < 80).slice(0, 40));
+    if (Number.isInteger(d.g) && d.g >= 0 && d.g < GOALS.length) setG(d.g);
+    setPicks(strings(d.picks));
+    setChosenPlan(strings(d.plans));
+    if (Array.isArray(d.extras)) setExtras(d.extras.filter((x) => typeof x === 'string' && x.length < 80).slice(0, 10));
+    if (typeof d.budget === 'string' && d.budget.length < 10) setBudget(d.budget);
+  }, []);
 
   const goal = GOALS[g];
   const slots = goal.slots
@@ -105,6 +124,11 @@ export default function StackBuilder({ tools, plans = {} }) {
   const ratio = hasCap ? (cap === 0 ? (total > 0 ? 2 : 0) : total / cap) : 0;
 
   const results = q.trim() ? search(tools, q).filter((t) => !lines.some((l) => l.tool.slug === t.slug)).slice(0, 5) : [];
+
+  const copyLink = async () => {
+    const url = `${window.location.origin}/?s=${encode({ g, picks, plans: chosenPlan, extras, budget })}#stack`;
+    try { await navigator.clipboard.writeText(url); setLinkCopied(true); setTimeout(() => setLinkCopied(false), 1800); } catch {}
+  };
 
   const makeFree = () => {
     const next = {};
@@ -192,6 +216,7 @@ export default function StackBuilder({ tools, plans = {} }) {
         </p>
         <div className="sum-actions">
           <button className="btn ghost sm" onClick={makeFree}>Switch to free plans</button>
+          <button className="btn ghost sm" onClick={copyLink}>{linkCopied ? 'Link copied' : 'Copy share link'}</button>
           <button className="btn sm" onClick={copy}>{copied ? 'Copied' : 'Copy this list'}</button>
         </div>
       </aside>

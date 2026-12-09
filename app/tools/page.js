@@ -29,7 +29,7 @@ export default async function ToolsPage({ searchParams }) {
     <>
       <section className="page-head">
         <h1>Tools</h1>
-        <p>Free tiers and plans for AI and developer tools. Filter, sort by price and compare up to three side by side.</p>
+        <p>Free plans and prices for AI and developer tools. Filter, sort by price, and compare up to three.</p>
       </section>
       {error ? (
         <p className="none">We couldn’t load the tools right now. Refresh the page in a minute.</p>

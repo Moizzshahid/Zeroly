@@ -19,6 +19,12 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      # Daily refresh of API model prices. If it fails, the plan checker below still runs.
+      - run: node scripts/sync-model-prices.mjs
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       # A real browser for pricing pages that are built with JavaScript. If this step fails, the checker still runs without it.
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
         continue-on-error: true
