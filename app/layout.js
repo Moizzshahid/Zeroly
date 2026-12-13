@@ -4,12 +4,24 @@ import { supabase } from '@/lib/supabase';
 import CommandPalette, { PaletteButton } from '@/components/CommandPalette';
 import SavedLink from '@/components/SavedLink';
 import Logo from '@/components/Logo';
+import { SITE_URL, SITE_NAME, SITE_DESC } from '@/lib/site';
 
 export const revalidate = 300;
 
 export const metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'Zeroly: every free plan, in one place',
-  description: 'Free plans and prices for AI and developer tools, side by side.',
+  description: SITE_DESC,
+  applicationName: SITE_NAME,
+  authors: [{ name: 'Moiz Shahid' }],
+  openGraph: {
+    type: 'website',
+    siteName: SITE_NAME,
+    locale: 'en_US',
+    title: 'Zeroly: every free plan, in one place',
+    description: SITE_DESC,
+  },
+  twitter: { card: 'summary_large_image' },
 };
 
 export default async function RootLayout({ children }) {

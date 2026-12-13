@@ -5,12 +5,22 @@ import { CAT, freePlan, paidFrom, money } from '@/lib/meta';
 import ToolLogo from '@/components/ToolLogo';
 import { SaveToggle } from '@/components/SaveButton';
 import ReportButton from '@/components/ReportButton';
+import { SITE_URL } from '@/lib/site';
 
 export const revalidate = 300;
 
 export async function generateMetadata({ params }) {
   const { data } = await supabase.from('tools').select('name,description').eq('slug', params.slug).maybeSingle();
-  return data ? { title: `${data.name}: free plan and pricing | Zeroly`, description: data.description } : {};
+  if (!data) return {};
+  const title = `${data.name}: free plan and pricing | Zeroly`;
+  const path = `/tools/${params.slug}`;
+  return {
+    title,
+    description: data.description,
+    alternates: { canonical: path },
+    openGraph: { type: 'website', siteName: 'Zeroly', title, description: data.description, url: path },
+    twitter: { card: 'summary_large_image', title, description: data.description },
+  };
 }
 
 export default async function ToolPage({ params }) {
@@ -23,8 +33,25 @@ export default async function ToolPage({ params }) {
   const cat = CAT[t.category];
   const source = t.pricing_url || t.signup_url;
 
+  // Search engines only get prices we actually checked.
+  const offers = t.verified
+    ? (plans ?? [])
+        .filter((p) => p.is_free || p.price_monthly != null)
+        .map((p) => ({ '@type': 'Offer', name: p.name, price: p.is_free ? 0 : Number(p.price_monthly), priceCurrency: 'USD' }))
+    : [];
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: t.name,
+    description: t.description,
+    applicationCategory: cat?.label,
+    url: `${SITE_URL}/tools/${t.slug}`,
+    ...(offers.length ? { offers } : {}),
+  };
+
   return (
     <article className="dt">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\u003c') }} />
       <Link href="/tools" className="back">All tools</Link>
       <div className="dt-top">
         <ToolLogo tool={t} size={72} />

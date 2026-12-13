@@ -3,8 +3,10 @@ import { supabase } from '@/lib/supabase';
 import { CATS } from '@/lib/meta';
 import HeroPreview from '@/components/HeroPreview';
 import StackBuilder from '@/components/StackBuilder';
+import { SITE_URL, SITE_NAME, SITE_DESC } from '@/lib/site';
 
 export const revalidate = 300;
+export const metadata = { alternates: { canonical: '/' } };
 
 export default async function Home() {
   const [{ data }, { data: planRows }, { count: modelCount }, { count: freeModels }] = await Promise.all([
@@ -24,8 +26,18 @@ export default async function Home() {
     if (s) (plans[s] ||= []).push(p);
   }
 
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: SITE_NAME,
+    url: SITE_URL,
+    description: SITE_DESC,
+    potentialAction: { '@type': 'SearchAction', target: `${SITE_URL}/tools?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
+  };
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\u003c') }} />
       <section className="hero">
         <div className="hero-copy">
           <h1>Every free plan,<br />in one place.</h1>

@@ -1,7 +1,11 @@
 import { supabase } from '@/lib/supabase';
 import Explorer from '@/components/Explorer';
 
-export const metadata = { title: 'Browse free AI and developer tools | Zeroly' };
+export const metadata = {
+  title: 'Browse free AI and developer tools | Zeroly',
+  description: 'Search free plans and prices for AI and developer tools, filtered by category.',
+  alternates: { canonical: '/tools' },
+};
 
 const CATS = ['all', 'text', 'code', 'image', 'video', 'voice', 'design', 'hosting', 'data', 'agents', 'nocode', 'writing', 'research', 'devtools', 'creative', 'business', 'security', 'productivity'];
 const SORTS = ['match', 'name', 'price', 'verified', 'category'];

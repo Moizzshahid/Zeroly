@@ -3,7 +3,11 @@ import { supabase } from '@/lib/supabase';
 import ToolLogo from '@/components/ToolLogo';
 
 export const revalidate = 300;
-export const metadata = { title: 'Recent changes to free plans | Zeroly' };
+export const metadata = {
+  title: 'Recent changes to free plans | Zeroly',
+  description: 'Free plans and prices that changed recently, taken from the official pricing pages.',
+  alternates: { canonical: '/changes' },
+};
 
 const q = (s) => `“${s}”`;
 

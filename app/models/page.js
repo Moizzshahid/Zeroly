@@ -5,6 +5,7 @@ export const revalidate = 600;
 export const metadata = {
   title: 'API prices for AI models | Zeroly',
   description: 'What it costs to call each AI model, per million tokens, with a cost calculator.',
+  alternates: { canonical: '/models' },
 };
 
 export default async function ModelsPage() {
