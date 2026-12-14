@@ -1,11 +1,15 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { CAT, freePlan, paidFrom, money } from '@/lib/meta';
+import { CAT, freePlan, paidFrom } from '@/lib/meta';
+import { formatDate, hostOf } from '@/lib/format';
+import { preparePlans } from '@/lib/planParse';
+import { SITE_URL } from '@/lib/site';
 import ToolLogo from '@/components/ToolLogo';
+import PlanCards from '@/components/PlanCards';
 import { SaveToggle } from '@/components/SaveButton';
 import ReportButton from '@/components/ReportButton';
-import { SITE_URL } from '@/lib/site';
+import '../../tool-page.css';
 
 export const revalidate = 300;
 
@@ -26,16 +30,22 @@ export async function generateMetadata({ params }) {
 export default async function ToolPage({ params }) {
   const { data: t } = await supabase.from('tools').select('*').eq('slug', params.slug).maybeSingle();
   if (!t) notFound();
-  const [{ data: plans }, { data: similar }] = await Promise.all([
+  const [{ data: rows }, { data: similar }] = await Promise.all([
     supabase.from('plans').select('*').eq('tool_id', t.id).order('created_at'),
-    supabase.from('tools').select('slug,name,description').eq('category', t.category).neq('id', t.id).neq('status', 'dead').limit(5),
+    supabase.from('tools').select('slug,name,description,logo_url,signup_url').eq('category', t.category).neq('id', t.id).neq('status', 'dead').limit(5),
   ]);
+
   const cat = CAT[t.category];
+  const plans = preparePlans(rows);
   const source = t.pricing_url || t.signup_url;
+  const host = hostOf(t.signup_url);
+  const [freeKind, freeText] = freePlan(t);
+  const checked = t.verified && t.last_verified ? formatDate(t.last_verified) : null;
+  const quoted = Boolean(rows?.length) && rows.every((p) => p.evidence);
 
   // Search engines only get prices we actually checked.
   const offers = t.verified
-    ? (plans ?? [])
+    ? (rows ?? [])
         .filter((p) => p.is_free || p.price_monthly != null)
         .map((p) => ({ '@type': 'Offer', name: p.name, price: p.is_free ? 0 : Number(p.price_monthly), priceCurrency: 'USD' }))
     : [];
@@ -51,65 +61,86 @@ export default async function ToolPage({ params }) {
 
   return (
     <article className="dt">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\u003c') }} />
-      <Link href="/tools" className="back">All tools</Link>
-      <div className="dt-top">
-        <ToolLogo tool={t} size={72} />
-        <div>
-          <p className="dt-cat">{cat?.label}</p>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <Link href="/tools" className="back">← All tools</Link>
+
+      <header className="tp-head">
+        <ToolLogo tool={t} size={64} />
+        <div className="tp-title">
+          {cat && <Link href={`/tools?cat=${t.category}`} className="tp-cat">{cat.label}</Link>}
           <h1>{t.name}</h1>
         </div>
-      </div>
+        <div className="tp-actions">
+          <a className="btn" href={t.signup_url} target="_blank" rel="noopener noreferrer">Visit {host ?? t.name} ↗</a>
+          <SaveToggle slug={t.slug} name={t.name} />
+        </div>
+      </header>
+
       <p className="lead">{t.description}</p>
 
-      <div className="dt-cols">
+      <dl className="glance">
         <div>
-          <section aria-label="Plans">
-            <h2>Plans and pricing</h2>
-            {plans?.length > 0 ? (
-              <ul className="plans">
-                {plans.map((p) => (
-                  <li key={p.id}>
-                    <div><strong>{p.name}</strong><span>{p.is_free ? 'Free' : [p.price, p.billing].filter(Boolean).join(', ')}</span></div>
-                    {p.details && <p>{p.details}</p>}
-                    {p.evidence && <p className="quote">From the official page: “{p.evidence}”</p>}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="plans-empty">We haven’t read {t.name}’s plans yet. The official page has the current prices.</p>
-            )}
-          </section>
+          <dt>Free plan</dt>
+          <dd><span className={`dot ${freeKind}`} aria-hidden="true" />{freeText}</dd>
+        </div>
+        <div>
+          <dt>Paid plans from</dt>
+          <dd>{paidFrom(t)}</dd>
+        </div>
+        <div>
+          <dt>Credit card to start</dt>
+          <dd>{t.verified && t.needs_card != null ? (t.needs_card ? 'Required' : 'Not needed') : 'Not listed'}</dd>
+        </div>
+        <div>
+          <dt>Last checked</dt>
+          <dd>{checked ?? 'Not yet'}</dd>
+        </div>
+      </dl>
+      {t.free_limits && t.verified && (
+        <p className="glance-note"><b>On the free plan:</b> {t.free_limits}</p>
+      )}
 
-          {similar?.length > 0 && (
-            <section className="similar" aria-label="Similar tools">
-              <h2>Other {cat?.label.toLowerCase()} tools</h2>
-              <ul>
-                {similar.map((s) => (
-                  <li key={s.slug}><Link href={`/tools/${s.slug}`}><strong>{s.name}</strong><span>{s.description}</span></Link></li>
-                ))}
-              </ul>
-            </section>
+      <section className="tp-sec" aria-labelledby="plans-h">
+        <div className="tp-sec-head">
+          <h2 id="plans-h">Plans and pricing</h2>
+          {t.verified && (
+            <p className="tp-meta">
+              {quoted ? 'Quoted from the official pricing page' : 'Checked against the official page'}
+              {checked ? ` on ${checked}` : ''}.{' '}
+              <a href={source} target="_blank" rel="noopener noreferrer">Open that page ↗</a>
+            </p>
           )}
         </div>
 
-        <aside className="facts" aria-label="Summary">
-          <h2>At a glance</h2>
-          <dl>
-            <div><dt>Free plan</dt><dd>{freePlan(t)[1]}</dd></div>
-            <div><dt>Paid plans from</dt><dd>{paidFrom(t)}</dd></div>
-            {t.free_limits && t.verified && <div><dt>Free plan says</dt><dd>{t.free_limits}</dd></div>}
-            {t.needs_card != null && t.verified && <div><dt>Credit card</dt><dd>{t.needs_card ? 'Required' : 'Not needed'}</dd></div>}
-            <div><dt>Checked by us</dt><dd>{t.verified && t.last_verified ? t.last_verified : 'Not yet'}</dd></div>
-          </dl>
-          <p className="facts-note">
-            {!t.verified ? 'Not checked yet. Look at the official page before you sign up.' : plans?.length && plans.every((p) => p.evidence) ? 'Quoted from the official pricing page on the date shown.' : 'Checked by the site owner against the official page on the date shown.'}
-          </p>
-          <SaveToggle slug={t.slug} name={t.name} />
-          <a className="btn wide" href={t.signup_url} target="_blank" rel="noopener noreferrer">Open {t.name}</a>
-          {t.verified && <a className="src" href={source} target="_blank" rel="noopener noreferrer">See the pricing page we read</a>}
-          <ReportButton slug={t.slug} name={t.name} />
-        </aside>
+        {!t.verified && (
+          <p className="tp-note">We haven’t verified {t.name}’s plans yet, so treat anything here as a guess. The official page has the real prices.</p>
+        )}
+
+        {plans.length > 0 ? (
+          <PlanCards plans={plans} />
+        ) : (
+          t.verified && <p className="plans-empty">We haven’t read {t.name}’s plans yet. The official page has the current prices.</p>
+        )}
+      </section>
+
+      {similar?.length > 0 && (
+        <section className="similar" aria-labelledby="similar-h">
+          <h2 id="similar-h">More {cat?.label.toLowerCase()} tools</h2>
+          <ul>
+            {similar.map((s) => (
+              <li key={s.slug}>
+                <Link href={`/tools/${s.slug}`}>
+                  <ToolLogo tool={s} size={34} />
+                  <span className="sim-main"><strong>{s.name}</strong><span>{s.description}</span></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="tp-report">
+        <ReportButton slug={t.slug} name={t.name} />
       </div>
     </article>
   );

@@ -8,6 +8,7 @@
   --mute: #8c9099;
   --faint: #60646c;
   --good: #72d19b;
+  --lime: #b8f03a;
   --bad: #ee8f80;
   --sans: 'Schibsted Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --w: 1200px;
@@ -15,7 +16,7 @@
 
 * { box-sizing: border-box; }
 html { color-scheme: dark; scroll-behavior: smooth; }
-body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 ::selection { background: var(--text); color: var(--bg); }
 a { color: inherit; }
 button, input, select { font-family: inherit; }
@@ -240,9 +241,6 @@ kbd { font: inherit; font-size: .75rem; color: var(--faint); border: 1px solid v
 .pal-foot { margin: 0; padding: 10px 18px; border-top: 1px solid var(--line); font-size: .8rem; color: var(--faint); }
 
 /* Footer */
-.foot { max-width: var(--w); margin: 120px auto 0; padding: 28px 28px 48px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 24px; color: var(--faint); font-size: .88rem; }
-.foot p { margin: 0; }
-.foot p:first-child { color: var(--text); font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
 
@@ -268,7 +266,6 @@ kbd { font: inherit; font-size: .75rem; color: var(--faint); border: 1px solid v
   .cats a { grid-template-columns: 1fr auto; }
   .cats small { display: none; }
   .tray-bar { flex-direction: column; align-items: stretch; }
-  .foot { flex-direction: column; }
   .similar a { flex-direction: column; gap: 4px; }
   .similar span { text-align: left; }
 }
@@ -480,10 +477,6 @@ code { font-size: .9em; background: var(--raised); padding: 1px 6px; border-radi
 .logo-lock { display: inline-flex; align-items: center; gap: 9px; }
 .logo-lock svg { color: var(--text); flex: none; }
 .wordmark { font-weight: 700; letter-spacing: -0.045em; font-size: 1.3rem; line-height: 1; }
-.foot { align-items: flex-start; flex-wrap: wrap; }
-.foot-main p { margin: 10px 0 0; max-width: 30em; }
-.foot-main p.foot-small { margin-top: 4px; color: var(--faint); font-size: .85rem; }
-.foot nav { flex-wrap: wrap; gap: 8px 22px; }
 
 /* Home: API band */
 .api-band { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 32px 36px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
@@ -546,4 +539,23 @@ code { font-size: .9em; background: var(--raised); padding: 1px 6px; border-radi
   .mrow .mprov, .mrow .mctx, .mhead span:nth-child(2), .mhead span:nth-child(3) { display: none; }
   .mtbl.calc-on .mrow .mp:nth-of-type(1) { display: none; }
   .api-band { padding: 24px; }
+}
+
+
+/* Whole-number counters line up nicely; text and prices keep normal punctuation. */
+.facts-line dd, .count b, .cats b, .badge { font-variant-numeric: tabular-nums; }
+
+/* Footer */
+.site-foot { max-width: var(--w); margin: 128px auto 0; padding: 0 28px 44px; }
+.sf-top { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(2, minmax(0, 1fr)); gap: 48px; padding: 52px 0 44px; border-top: 1px solid var(--line); }
+.sf-brand p { max-width: 25em; margin: 16px 0 0; color: var(--mute); font-size: .95rem; }
+.sf-title { margin: 0 0 16px; color: var(--faint); font-size: .76rem; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; }
+.sf-col ul { list-style: none; display: grid; gap: 11px; margin: 0; padding: 0; }
+.sf-col a { display: inline-flex; align-items: center; gap: 7px; color: var(--mute); font-size: .95rem; text-decoration: none; transition: color .15s; }
+.sf-col a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.sf-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding-top: 24px; border-top: 1px solid var(--line); color: var(--faint); font-size: .85rem; }
+.sf-bottom p { margin: 0; }
+@media (max-width: 720px) {
+  .sf-top { grid-template-columns: 1fr 1fr; gap: 36px 24px; padding: 40px 0 32px; }
+  .sf-brand { grid-column: 1 / -1; }
 }

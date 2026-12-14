@@ -4,6 +4,7 @@ import { supabase } from '@/lib/supabase';
 import CommandPalette, { PaletteButton } from '@/components/CommandPalette';
 import SavedLink from '@/components/SavedLink';
 import Logo from '@/components/Logo';
+import Footer from '@/components/Footer';
 import { SITE_URL, SITE_NAME, SITE_DESC } from '@/lib/site';
 
 export const revalidate = 300;
@@ -25,7 +26,10 @@ export const metadata = {
 };
 
 export default async function RootLayout({ children }) {
-  const { data } = await supabase.from('tools').select('slug,name,category,description,signup_url,logo_url').neq('status', 'dead');
+  const [{ data }, { data: latest }] = await Promise.all([
+    supabase.from('tools').select('slug,name,category,description,signup_url,logo_url').neq('status', 'dead'),
+    supabase.from('tools').select('last_checked_at').not('last_checked_at', 'is', null).order('last_checked_at', { ascending: false }).limit(1),
+  ]);
 
   return (
     <html lang="en">
@@ -50,20 +54,7 @@ export default async function RootLayout({ children }) {
           </div>
         </header>
         <main>{children}</main>
-        <footer className="foot">
-          <div className="foot-main">
-            <Link href="/" className="brand" aria-label="Zeroly home"><Logo size={18} /></Link>
-            <p>Free plans and prices for AI and developer tools. Built by Moiz Shahid.</p>
-            <p className="foot-small">Prices change. Check the official page before you pay.</p>
-          </div>
-          <nav aria-label="Footer">
-            <Link href="/tools">Tools</Link>
-            <Link href="/models">API prices</Link>
-            <Link href="/changes">Changes</Link>
-            <a href="https://github.com/Moizzshahid/Zeroly" target="_blank" rel="noopener noreferrer">Star on GitHub</a>
-            <a href="https://moizzshahid.github.io/portfolio" target="_blank" rel="noopener noreferrer">Portfolio</a>
-          </nav>
-        </footer>
+        <Footer checkedAt={latest?.[0]?.last_checked_at ?? null} />
         <CommandPalette tools={data ?? []} />
       </body>
     </html>
