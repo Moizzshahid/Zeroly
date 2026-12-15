@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import Explorer from '@/components/Explorer';
 
+export const revalidate = 300;
 export const metadata = {
   title: 'Browse free AI and developer tools | Zeroly',
   description: 'Search free plans and prices for AI and developer tools, filtered by category.',
@@ -32,8 +33,8 @@ export default async function ToolsPage({ searchParams }) {
   return (
     <>
       <section className="page-head">
-        <h1>Tools</h1>
-        <p>Free plans and prices for AI and developer tools. Filter, sort by price, and compare up to three.</p>
+        <h1>Every <em>tool</em>, one honest list</h1>
+        <p>Free plans and prices for AI and developer tools. Search, filter, sort by price, and tick up to three to compare.</p>
       </section>
       {error ? (
         <p className="none">We couldn’t load the tools right now. Refresh the page in a minute.</p>

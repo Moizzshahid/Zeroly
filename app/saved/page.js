@@ -9,8 +9,8 @@ export default async function SavedPage() {
   return (
     <>
       <section className="page-head">
-        <h1>Saved</h1>
-        <p>Your shortlist, kept in this browser.</p>
+        <h1>Your <em>shortlist</em></h1>
+        <p>The tools you’ve bookmarked, kept in this browser. No account needed.</p>
       </section>
       <div className="saved-wrap"><SavedList tools={data ?? []} /></div>
     </>

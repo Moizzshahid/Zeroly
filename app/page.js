@@ -1,23 +1,34 @@
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import { CATS } from '@/lib/meta';
+import { formatDate } from '@/lib/format';
+import { describeChange } from '@/lib/changes';
 import HeroPreview from '@/components/HeroPreview';
 import StackBuilder from '@/components/StackBuilder';
+import ToolLogo from '@/components/ToolLogo';
+import ChangeLines from '@/components/ChangeLines';
 import { SITE_URL, SITE_NAME, SITE_DESC } from '@/lib/site';
 
 export const revalidate = 300;
 export const metadata = { alternates: { canonical: '/' } };
 
 export default async function Home() {
-  const [{ data }, { data: planRows }, { count: modelCount }, { count: freeModels }] = await Promise.all([
+  const [{ data }, { data: planRows }, { count: modelCount }, { count: freeModels }, { data: recent }] = await Promise.all([
     supabase.from('tools').select('id,slug,name,category,description,signup_url,logo_url,verified,has_free_plan,min_paid_monthly').neq('status', 'dead'),
     supabase.from('plans').select('tool_id,name,price,price_monthly,is_free').order('created_at'),
     supabase.from('llm_models').select('id', { count: 'exact', head: true }).eq('active', true),
     supabase.from('llm_models').select('id', { count: 'exact', head: true }).eq('active', true).eq('is_free', true),
+    supabase
+      .from('plan_changes')
+      .select('id,kind,changed_at,old_free,new_free,old_plans,new_plans,tools(name,slug,signup_url,logo_url)')
+      .eq('kind', 'changed')
+      .order('changed_at', { ascending: false })
+      .limit(3),
   ]);
   const tools = data ?? [];
   const total = tools.length;
   const confirmed = tools.filter((t) => t.verified).length;
+  const share = total ? Math.round((confirmed / total) * 100) : 0;
   const counts = tools.reduce((a, t) => ((a[t.category] = (a[t.category] || 0) + 1), a), {});
   const slugById = Object.fromEntries(tools.map((t) => [t.id, t.slug]));
   const plans = {};
@@ -25,6 +36,7 @@ export default async function Home() {
     const s = slugById[p.tool_id];
     if (s) (plans[s] ||= []).push(p);
   }
+  const fresh = (recent ?? []).filter((c) => c.tools).map((c) => ({ ...c, lines: describeChange(c) })).filter((c) => c.lines.length);
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -38,10 +50,12 @@ export default async function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
-      <section className="hero">
+
+      <section className="hero hm-hero">
         <div className="hero-copy">
-          <h1>Every free plan,<br />in one place.</h1>
-          <p className="sub">Search {total || 'hundreds of'} AI and developer tools. See what’s free, what isn’t, and what it costs.</p>
+          <p className="eyebrow"><span className="pulse" aria-hidden="true" />{total || 'Hundreds of'} tools, read from their own pricing pages</p>
+          <h1>Every free plan,<br /><em>in one place.</em></h1>
+          <p className="sub">Search AI and developer tools. See what’s free, what isn’t, and what it really costs, with the date we last checked.</p>
           <div className="cta-row">
             <Link href="/tools" className="btn">Browse all {total || ''} tools</Link>
             <Link href="/#stack" className="btn ghost">Plan a stack</Link>
@@ -55,10 +69,33 @@ export default async function Home() {
         <HeroPreview tools={tools} />
       </section>
 
+      {fresh.length > 0 && (
+        <section className="sec" aria-labelledby="fresh-h">
+          <div className="sec-head row">
+            <h2 id="fresh-h">Fresh from the <em>pricing pages</em></h2>
+            <Link href="/changes" className="more-link">All changes →</Link>
+          </div>
+          <ul className="fresh">
+            {fresh.map((c) => (
+              <li key={c.id}>
+                <Link href="/changes">
+                  <span className="fr-top">
+                    <ToolLogo tool={c.tools} size={36} />
+                    <strong>{c.tools.name}</strong>
+                    <time dateTime={c.changed_at}>{formatDate(c.changed_at)}</time>
+                  </span>
+                  <ChangeLines lines={c.lines} limit={2} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="sec" id="stack">
         <div className="sec-head">
-          <h2>Plan a stack</h2>
-          <p>Pick what you’re building, choose a plan for each tool, and see the monthly total.</p>
+          <h2>Plan a <em>stack</em></h2>
+          <p>Pick what you’re building, choose a plan for each tool, and see the monthly total before you spend anything.</p>
         </div>
         <StackBuilder tools={tools} plans={plans} />
       </section>
@@ -67,7 +104,7 @@ export default async function Home() {
         <section className="sec" aria-labelledby="api">
           <div className="api-band">
             <div>
-              <h2 id="api">What does the API cost?</h2>
+              <h2 id="api">What does the <em>API</em> cost?</h2>
               <p>{modelCount} models with input and output prices per million tokens{freeModels ? `, ${freeModels} of them free` : ''}. Add your own usage and see which is cheapest.</p>
             </div>
             <Link href="/models" className="btn">See API prices</Link>
@@ -76,30 +113,36 @@ export default async function Home() {
       )}
 
       <section className="sec" aria-labelledby="cats">
-        <div className="sec-head"><h2 id="cats">Browse by category</h2></div>
-        <ul className="cats">
-          {CATS.map((c) => (
+        <div className="sec-head"><h2 id="cats">Browse by <em>category</em></h2></div>
+        <ul className="cat-grid">
+          {CATS.filter((c) => (counts[c.id] ?? 0) > 0).map((c) => (
             <li key={c.id}>
               <Link href={`/tools?cat=${c.id}`}>
                 <span>{c.label}</span>
                 <small>{c.line}</small>
-                <b>{counts[c.id] ?? 0}</b>
+                <b>{counts[c.id]} {counts[c.id] === 1 ? 'tool' : 'tools'}</b>
               </Link>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="sec honest" id="honest">
+      <section className="sec honest" id="honest" aria-labelledby="honest-h">
         <div className="sec-head">
-          <h2>How we check prices</h2>
-          <p>
-            Every plan comes from the tool’s own pricing page. Before anything goes live, code checks that the price is really
-            on that page. If it can’t, the tool says Unchecked. When a checked plan changes, you’ll see it on
-            the <Link href="/changes">changes page</Link>.
-          </p>
+          <h2 id="honest-h">How we <em>check</em> prices</h2>
+          <p>We would rather say “Unchecked” than guess. Every plan on Zeroly goes through the same three steps.</p>
         </div>
-        <p className="count"><b>{confirmed}</b><span> of {total} tools confirmed so far</span></p>
+        <ol className="steps">
+          <li><h3>We read the official page</h3><p>Plans come from the tool’s own pricing page, never from a blog or a review.</p></li>
+          <li><h3>Code checks the quote</h3><p>The price has to appear on that page, word for word, before it goes live. If it can’t be found, the tool says Unchecked.</p></li>
+          <li><h3>We put a date on it</h3><p>Each checked plan shows the day we checked it. When a plan changes, it appears on the <Link href="/changes">changes page</Link>.</p></li>
+        </ol>
+        {total > 0 && (
+          <div className="meter" role="img" aria-label={`${confirmed} of ${total} tools confirmed`}>
+            <div className="meter-bar"><i style={{ width: `${share}%` }} /></div>
+            <p><b>{confirmed}</b> of {total} tools confirmed so far, and the number grows every week.</p>
+          </div>
+        )}
       </section>
     </>
   );

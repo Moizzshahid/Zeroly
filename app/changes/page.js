@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import ToolLogo from '@/components/ToolLogo';
+import ChangeLines from '@/components/ChangeLines';
+import { describeChange } from '@/lib/changes';
+import { formatDate } from '@/lib/format';
 
 export const revalidate = 300;
 export const metadata = {
@@ -9,25 +12,12 @@ export const metadata = {
   alternates: { canonical: '/changes' },
 };
 
-const q = (s) => `“${s}”`;
-
-function describe(c) {
-  const out = [];
-  if ((c.old_free || '') !== (c.new_free || '')) {
-    out.push(c.old_free ? `Free plan: ${q(c.old_free)} became ${c.new_free ? q(c.new_free) : 'not stated'}` : `Free plan: ${q(c.new_free)}`);
-  }
-  const before = new Map((c.old_plans ?? []).map((p) => [p.name, p]));
-  const after = new Map((c.new_plans ?? []).map((p) => [p.name, p]));
-  for (const [name, p] of after) {
-    const old = before.get(name);
-    if (!old) out.push(`Plan added: ${name}${p.price ? `, ${p.price}` : ''}`);
-    else if ((old.price || '') !== (p.price || '')) out.push(`${name}: ${old.price || 'no price'} became ${p.price || 'no price'}`);
-  }
-  for (const name of before.keys()) if (!after.has(name)) out.push(`Plan removed: ${name}`);
-  return out;
-}
-
-const date = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const month = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const TABS = [
+  { id: 'all', label: 'Everything', href: '/changes' },
+  { id: 'changed', label: 'Changed', href: '/changes?show=changed' },
+  { id: 'added', label: 'New details', href: '/changes?show=added' },
+];
 
 export default async function ChangesPage({ searchParams }) {
   const show = ['changed', 'added'].includes(searchParams?.show) ? searchParams.show : 'all';
@@ -38,17 +28,31 @@ export default async function ChangesPage({ searchParams }) {
     .limit(80);
   if (show !== 'all') query = query.eq('kind', show);
   const { data } = await query;
-  const items = data ?? [];
+  const items = (data ?? []).filter((c) => c.tools).map((c) => ({ ...c, lines: describeChange(c) }));
+
+  const monthAgo = Date.now() - 30 * 24 * 3600 * 1000;
+  const lately = items.filter((c) => c.kind === 'changed' && new Date(c.changed_at).getTime() >= monthAgo).length;
+
+  const groups = [];
+  for (const c of items) {
+    const key = month.format(new Date(c.changed_at));
+    const last = groups[groups.length - 1];
+    if (last && last.key === key) last.items.push(c);
+    else groups.push({ key, items: [c] });
+  }
 
   return (
     <>
       <section className="page-head">
-        <h1>Recent changes</h1>
-        <p>When a free plan changes after we’ve confirmed it, it shows up here with the date.</p>
-        <div className="toggles">
-          <Link href="/changes" aria-current={show === 'all'} className={show === 'all' ? 'tab on' : 'tab'}>All</Link>
-          <Link href="/changes?show=changed" className={show === 'changed' ? 'tab on' : 'tab'}>Changed</Link>
-          <Link href="/changes?show=added" className={show === 'added' ? 'tab on' : 'tab'}>New details</Link>
+        <h1>What <em>changed</em></h1>
+        <p>When a free plan or a price changes after we’ve confirmed it, it lands here with the date and the before and after.</p>
+        <div className="head-row">
+          <div className="seg" role="group" aria-label="Show">
+            {TABS.map((t) => (
+              <Link key={t.id} href={t.href} aria-current={show === t.id ? 'page' : undefined} className={show === t.id ? 'on' : undefined}>{t.label}</Link>
+            ))}
+          </div>
+          {lately > 0 && <p className="head-note"><b>{lately}</b> {lately === 1 ? 'plan' : 'plans'} changed in the last 30 days</p>}
         </div>
       </section>
 
@@ -58,24 +62,26 @@ export default async function ChangesPage({ searchParams }) {
           <p>This list fills up as we confirm tools and spot changes on their pricing pages.</p>
         </div>
       ) : (
-        <ul className="feed">
-          {items.map((c) => {
-            const lines = describe(c);
-            return (
-              <li key={c.id}>
-                <ToolLogo tool={{ name: c.tools?.name ?? '?', slug: c.tools?.slug, signup_url: c.tools?.signup_url, logo_url: c.tools?.logo_url }} size={44} />
-                <div>
-                  <div className="feed-head">
-                    <Link href={`/tools/${c.tools?.slug}`}>{c.tools?.name}</Link>
-                    <span className={c.kind === 'changed' ? 'tag chg' : 'tag'}>{c.kind === 'changed' ? 'Changed' : 'New details'}</span>
-                    <time dateTime={c.changed_at}>{date(c.changed_at)}</time>
+        groups.map((g) => (
+          <section key={g.key} aria-label={g.key}>
+            <h2 className="ch-month">{g.key}</h2>
+            <ul className="ch-list">
+              {g.items.map((c) => (
+                <li key={c.id} className="ch-item">
+                  <ToolLogo tool={c.tools} size={44} />
+                  <div className="ch-body">
+                    <div className="ch-head">
+                      <Link href={`/tools/${c.tools.slug}`}>{c.tools.name}</Link>
+                      <span className={c.kind === 'changed' ? 'tag chg' : 'tag'}>{c.kind === 'changed' ? 'Changed' : 'New details'}</span>
+                      <time dateTime={c.changed_at}>{formatDate(c.changed_at)}</time>
+                    </div>
+                    <ChangeLines lines={c.lines} />
                   </div>
-                  <ul>{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
       )}
     </>
   );

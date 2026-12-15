@@ -5,6 +5,8 @@ import CommandPalette, { PaletteButton } from '@/components/CommandPalette';
 import SavedLink from '@/components/SavedLink';
 import Logo from '@/components/Logo';
 import Footer from '@/components/Footer';
+import MobileTabs from '@/components/MobileTabs';
+import './refresh.css';
 import { SITE_URL, SITE_NAME, SITE_DESC } from '@/lib/site';
 
 export const revalidate = 300;
@@ -34,12 +36,13 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="en">
       <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" />
       </head>
       <body>
+        <a className="skip" href="#main">Skip to content</a>
         <header className="nav">
           <div className="nav-in">
             <Link href="/" className="brand" aria-label="Zeroly home"><Logo /></Link>
@@ -53,8 +56,9 @@ export default async function RootLayout({ children }) {
             </nav>
           </div>
         </header>
-        <main>{children}</main>
+        <main id="main">{children}</main>
         <Footer checkedAt={latest?.[0]?.last_checked_at ?? null} />
+        <MobileTabs />
         <CommandPalette tools={data ?? []} />
       </body>
     </html>

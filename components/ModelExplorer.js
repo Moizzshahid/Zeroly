@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 
 const prettyProvider = (p) => p.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 const shortName = (m) => m.name.replace(/^[^:]{1,40}:\s*/, '');
-const price = (n) => (n == null ? 'varies' : n === 0 ? 'Free' : n >= 1 ? `$${n.toFixed(2)}` : `$${+n.toFixed(4)}`);
+const price = (n) => (n == null ? 'varies' : n === 0 ? 'Free' : n >= 0.1 ? `$${n.toFixed(2)}` : `$${+n.toFixed(4)}`);
 const cost = (n) => (n == null ? '' : n === 0 ? 'Free' : n >= 100 ? `$${Math.round(n).toLocaleString('en-US')}` : n >= 1 ? `$${n.toFixed(2)}` : `$${+n.toFixed(3)}`);
 const ctx = (n) => (n == null ? '' : n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}K`);
 const day = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -79,8 +79,18 @@ export default function ModelExplorer({ models, changes, updated }) {
     );
   }
 
+  const paid = models.filter((m) => !m.is_free && m.input_per_m > 0);
+  const cheapest = paid.reduce((a, m) => (!a || m.input_per_m < a.input_per_m ? m : a), null);
+  const biggest = models.reduce((a, m) => ((m.context_length ?? 0) > (a?.context_length ?? 0) ? m : a), null);
+  const freeAll = models.filter((m) => m.is_free).length;
+
   return (
     <div className="mx">
+      <dl className="mstats">
+        <div><dt>Cheapest paid input</dt><dd>{cheapest ? price(cheapest.input_per_m) : 'None'}<small>{cheapest ? `per 1M tokens, ${shortName(cheapest)}` : ''}</small></dd></div>
+        <div><dt>Free models</dt><dd>{freeAll}<small>of {models.length} listed</small></dd></div>
+        <div><dt>Longest context</dt><dd>{biggest?.context_length ? ctx(biggest.context_length) : 'None'}<small>{biggest?.context_length ? `${shortName(biggest)}, tokens in one go` : ''}</small></dd></div>
+      </dl>
       <section className="calc" aria-label="Cost calculator">
         <div className="calc-head">
           <h2>What will it cost me?</h2>
@@ -145,11 +155,11 @@ export default function ModelExplorer({ models, changes, updated }) {
               <a href={`https://openrouter.ai/${m.id}`} target="_blank" rel="noopener noreferrer">{shortName(m)}</a>
               <small>{m.id}</small>
             </span>
-            <span className="mprov" role="cell">{prettyProvider(m.provider)}</span>
-            <span className="mctx" role="cell">{ctx(m.context_length)}</span>
-            <span className={m.is_free ? 'mp free' : 'mp'} role="cell">{price(m.input_per_m)}</span>
-            <span className={m.is_free ? 'mp free' : 'mp'} role="cell">{price(m.output_per_m)}</span>
-            {calcOn && <span className={est(m) === 0 ? 'mp free' : 'mp strong'} role="cell">{est(m) == null ? 'varies' : cost(est(m))}</span>}
+            <span className="mprov" data-label="Provider" role="cell">{prettyProvider(m.provider)}</span>
+            <span className="mctx" data-label="Context" role="cell">{ctx(m.context_length)}</span>
+            <span className={m.is_free ? 'mp free' : 'mp'} data-label="Input per 1M" role="cell">{price(m.input_per_m)}</span>
+            <span className={m.is_free ? 'mp free' : 'mp'} data-label="Output per 1M" role="cell">{price(m.output_per_m)}</span>
+            {calcOn && <span className={est(m) === 0 ? 'mp free' : 'mp strong'} data-label="Per month" role="cell">{est(m) == null ? 'varies' : cost(est(m))}</span>}
           </div>
         ))}
         {results.length === 0 && <p className="none">No models match. Try removing a filter.</p>}

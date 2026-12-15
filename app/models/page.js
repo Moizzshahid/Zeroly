@@ -27,8 +27,8 @@ export default async function ModelsPage() {
   return (
     <>
       <section className="page-head">
-        <h1>API prices</h1>
-        <p>What each AI model costs per million tokens, input and output. Prices come from OpenRouter and refresh every day.</p>
+        <h1>What the <em>API</em> really costs</h1>
+        <p>Every model’s price per million tokens, input and output, from OpenRouter and refreshed daily. Add your own usage to see the monthly bill.</p>
       </section>
       {error ? (
         <p className="none">We couldn’t load the prices right now. Refresh the page in a minute.</p>
