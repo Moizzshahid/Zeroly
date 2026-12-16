@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { CATS } from '@/lib/meta';
 import { formatDate } from '@/lib/format';
 import { describeChange } from '@/lib/changes';
+import { KINDS, endLabel, daysLeft, isActive } from '@/lib/offerKinds';
 import HeroPreview from '@/components/HeroPreview';
 import StackBuilder from '@/components/StackBuilder';
 import ToolLogo from '@/components/ToolLogo';
@@ -13,7 +14,7 @@ export const revalidate = 300;
 export const metadata = { alternates: { canonical: '/' } };
 
 export default async function Home() {
-  const [{ data }, { data: planRows }, { count: modelCount }, { count: freeModels }, { data: recent }] = await Promise.all([
+  const [{ data }, { data: planRows }, { count: modelCount }, { count: freeModels }, { data: recent }, { data: offerRows }] = await Promise.all([
     supabase.from('tools').select('id,slug,name,category,description,signup_url,logo_url,verified,has_free_plan,min_paid_monthly').neq('status', 'dead'),
     supabase.from('plans').select('tool_id,name,price,price_monthly,is_free').order('created_at'),
     supabase.from('llm_models').select('id', { count: 'exact', head: true }).eq('active', true),
@@ -23,7 +24,8 @@ export default async function Home() {
       .select('id,kind,changed_at,old_free,new_free,old_plans,new_plans,tools(name,slug,signup_url,logo_url)')
       .eq('kind', 'changed')
       .order('changed_at', { ascending: false })
-      .limit(3),
+      .limit(8),
+    supabase.from('offers').select('id,tool_slug,title,summary,kind,value_text,ends_on,published_at').eq('status', 'published').order('published_at', { ascending: false }).limit(12),
   ]);
   const tools = data ?? [];
   const total = tools.length;
@@ -36,7 +38,14 @@ export default async function Home() {
     const s = slugById[p.tool_id];
     if (s) (plans[s] ||= []).push(p);
   }
-  const fresh = (recent ?? []).filter((c) => c.tools).map((c) => ({ ...c, lines: describeChange(c) })).filter((c) => c.lines.length);
+  const fresh = (recent ?? []).filter((c) => c.tools).map((c) => ({ ...c, lines: describeChange(c) })).filter((c) => c.lines.length).slice(0, 3);
+
+  const toolBySlug = Object.fromEntries(tools.map((t) => [t.slug, t]));
+  const now = Date.now();
+  const offers = (offerRows ?? [])
+    .filter((o) => isActive(o, now))
+    .sort((a, b) => (daysLeft(a, now) ?? 9999) - (daysLeft(b, now) ?? 9999))
+    .slice(0, 3);
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -84,10 +93,38 @@ export default async function Home() {
                     <strong>{c.tools.name}</strong>
                     <time dateTime={c.changed_at}>{formatDate(c.changed_at)}</time>
                   </span>
-                  <ChangeLines lines={c.lines} limit={2} />
+                  <ChangeLines lines={c.lines} limit={2} compact />
                 </Link>
               </li>
             ))}
+          </ul>
+        </section>
+      )}
+
+      {offers.length > 0 && (
+        <section className="sec" aria-labelledby="offers-h">
+          <div className="sec-head row">
+            <h2 id="offers-h">Offers <em>worth a look</em></h2>
+            <Link href="/offers" className="more-link">All offers →</Link>
+          </div>
+          <ul className="fresh">
+            {offers.map((o) => {
+              const t = toolBySlug[o.tool_slug];
+              return (
+                <li key={o.id}>
+                  <Link href="/offers">
+                    <span className="fr-top">
+                      {t ? <ToolLogo tool={t} size={36} /> : null}
+                      <strong>{t?.name ?? 'Zeroly news'}</strong>
+                      <span className="pill">{KINDS[o.kind] ?? 'Offer'}</span>
+                    </span>
+                    <span className="of-mini-title">{o.title}</span>
+                    {o.value_text && <span className="of-value">{o.value_text}</span>}
+                    <span className="of-end">{endLabel(o, now)}</span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

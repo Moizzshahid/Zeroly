@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { CATS } from '@/lib/meta';
 import ToolLogo from '@/components/ToolLogo';
+import OffersInbox from '@/components/OffersInbox';
 
 async function post(url, body) {
   let res;
@@ -62,7 +63,7 @@ async function toLogo(file) {
 
 const planLine = (p) => [p.name, p.is_free ? 'Free' : [p.price, p.billing].filter(Boolean).join(' '), p.details ?? ''].join(' | ').replace(/( \| )+$/, '');
 
-export default function AdminPanel({ tools, suggestions, allPlans, modelInfo, reports }) {
+export default function AdminPanel({ tools, suggestions, allPlans, modelInfo, reports, inbox }) {
   const router = useRouter();
   const [toolId, setToolId] = useState('');
   const [mode, setMode] = useState('auto');
@@ -213,6 +214,8 @@ export default function AdminPanel({ tools, suggestions, allPlans, modelInfo, re
         </div>
         <button className="btn ghost sm" onClick={logout}>Log out</button>
       </div>
+
+      {inbox && <OffersInbox {...inbox} />}
 
       {!guide && needsHelp.length > 0 && (
         <div className="adm-box adm-cta">

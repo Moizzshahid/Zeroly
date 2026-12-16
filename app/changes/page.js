@@ -28,7 +28,7 @@ export default async function ChangesPage({ searchParams }) {
     .limit(80);
   if (show !== 'all') query = query.eq('kind', show);
   const { data } = await query;
-  const items = (data ?? []).filter((c) => c.tools).map((c) => ({ ...c, lines: describeChange(c) }));
+  const items = (data ?? []).filter((c) => c.tools).map((c) => ({ ...c, lines: describeChange(c) })).filter((c) => c.lines.length > 0);
 
   const monthAgo = Date.now() - 30 * 24 * 3600 * 1000;
   const lately = items.filter((c) => c.kind === 'changed' && new Date(c.changed_at).getTime() >= monthAgo).length;

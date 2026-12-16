@@ -18,6 +18,7 @@ export default function Footer({ checkedAt }) {
             <li><Link href="/tools">All tools</Link></li>
             <li><Link href="/models">API prices</Link></li>
             <li><Link href="/changes">What changed</Link></li>
+            <li><Link href="/offers">News and offers</Link></li>
             <li><Link href="/#stack">Plan a stack</Link></li>
             <li><Link href="/saved">Saved</Link></li>
           </ul>
@@ -32,6 +33,8 @@ export default function Footer({ checkedAt }) {
                 Star on GitHub
               </a>
             </li>
+            <li><Link href="/suggest">Suggest a tool</Link></li>
+            <li><a href="/feed.xml">RSS feed</a></li>
             <li><a href="https://moizzshahid.github.io/portfolio" target="_blank" rel="noopener noreferrer">Moiz’s portfolio ↗</a></li>
           </ul>
         </nav>

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import Explorer from '@/components/Explorer';
 
@@ -34,7 +35,7 @@ export default async function ToolsPage({ searchParams }) {
     <>
       <section className="page-head">
         <h1>Every <em>tool</em>, one honest list</h1>
-        <p>Free plans and prices for AI and developer tools. Search, filter, sort by price, and tick up to three to compare.</p>
+        <p>Free plans and prices for AI and developer tools. Search, filter, sort by price, and tick up to three to compare. Missing one? <Link href="/suggest">Suggest a tool</Link>.</p>
       </section>
       {error ? (
         <p className="none">We couldn’t load the tools right now. Refresh the page in a minute.</p>

@@ -160,8 +160,8 @@ h1 em { font-size: 1.07em; }
 .tabs { display: none; }
 @media (max-width: 720px) {
   body { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
-  .tabs { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: rgba(13, 14, 16, .92); backdrop-filter: blur(16px); }
-  .tabs a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 5px; border-radius: 12px; color: var(--faint); font-size: .68rem; text-decoration: none; }
+  .tabs { position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: rgba(13, 14, 16, .92); backdrop-filter: blur(16px); }
+  .tabs a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0 5px; border-radius: 12px; color: var(--faint); font-size: .64rem; text-decoration: none; }
   .tabs a[aria-current='page'] { color: var(--text); }
   .tabs a[aria-current='page'] svg { color: var(--lime); }
   .tray { bottom: calc(60px + env(safe-area-inset-bottom)); }

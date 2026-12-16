@@ -9,6 +9,8 @@ import ToolLogo from '@/components/ToolLogo';
 import PlanCards from '@/components/PlanCards';
 import { SaveToggle } from '@/components/SaveButton';
 import ReportButton from '@/components/ReportButton';
+import ShareButton from '@/components/ShareButton';
+import { endLabel, isActive } from '@/lib/offerKinds';
 import '../../tool-page.css';
 
 export const revalidate = 300;
@@ -30,11 +32,13 @@ export async function generateMetadata({ params }) {
 export default async function ToolPage({ params }) {
   const { data: t } = await supabase.from('tools').select('*').eq('slug', params.slug).maybeSingle();
   if (!t) notFound();
-  const [{ data: rows }, { data: similar }] = await Promise.all([
+  const [{ data: rows }, { data: similar }, { data: offerRows }] = await Promise.all([
     supabase.from('plans').select('*').eq('tool_id', t.id).order('created_at'),
     supabase.from('tools').select('slug,name,description,logo_url,signup_url').eq('category', t.category).neq('id', t.id).neq('status', 'dead').limit(5),
+    supabase.from('offers').select('id,title,ends_on,source_url').eq('tool_slug', params.slug).eq('status', 'published').order('published_at', { ascending: false }).limit(5),
   ]);
 
+  const liveOffers = (offerRows ?? []).filter((o) => isActive(o));
   const cat = CAT[t.category];
   const plans = preparePlans(rows);
   const source = t.pricing_url || t.signup_url;
@@ -73,10 +77,19 @@ export default async function ToolPage({ params }) {
         <div className="tp-actions">
           <a className="btn" href={t.signup_url} target="_blank" rel="noopener noreferrer">Visit {host ?? t.name} ↗</a>
           <SaveToggle slug={t.slug} name={t.name} />
+          <ShareButton title={`${t.name} on Zeroly`} />
         </div>
       </header>
 
       <p className="lead">{t.description}</p>
+
+      {liveOffers.length > 0 && (
+        <div className="tp-offer">
+          <span className="pill">Offer</span>
+          <p><strong>{liveOffers[0].title}</strong> <span>{endLabel(liveOffers[0])}</span></p>
+          <Link href="/offers">{liveOffers.length > 1 ? `See all ${liveOffers.length} offers →` : 'See the offer →'}</Link>
+        </div>
+      )}
 
       <dl className="glance">
         <div>
