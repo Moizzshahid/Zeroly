@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { isAdmin } from '@/lib/adminAuth';
 import { adminDb } from '@/lib/supabaseAdmin';
+import { logAdmin } from '@/lib/adminLog';
 import { probe } from '@/lib/extract.mjs';
 import { draftOffersFromText, draftOffersFromImage, verifyOffers, KIND_LIST } from '@/lib/offers.mjs';
 
@@ -79,6 +80,7 @@ export async function POST(req) {
       const q = typeof o.id === 'string' && o.id ? db.from('offers').update(row).eq('id', o.id) : db.from('offers').insert(row);
       const { error } = await q;
       if (error) return fail('Could not save the offer. Did you run supabase/round2b.sql?', 500);
+      await logAdmin(db, status === 'published' ? 'Published an offer' : 'Saved an offer', title);
       revalidatePath('/', 'layout');
       return NextResponse.json({ ok: true });
     }
@@ -96,6 +98,7 @@ export async function POST(req) {
       if (!q) return fail('Bad request.');
       const { error } = await q;
       if (error) return fail('Could not update the offer.', 500);
+      await logAdmin(db, body.action === 'delete' ? 'Deleted an offer' : `Marked an offer ${body.status}`, id);
       revalidatePath('/', 'layout');
       return NextResponse.json({ ok: true });
     }

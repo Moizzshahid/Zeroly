@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { logAdmin } from '@/lib/adminLog';
 import { revalidatePath } from 'next/cache';
 import { isAdmin } from '@/lib/adminAuth';
 import { adminDb } from '@/lib/supabaseAdmin';
@@ -14,5 +15,6 @@ export async function POST(req) {
   if (error || !data?.length) return NextResponse.json({ error: 'Those suggestions were already handled.' }, { status: 409 });
 
   revalidatePath('/', 'layout');
+  await logAdmin(adminDb(), status === 'approved' ? 'Approved plan changes' : 'Rejected plan changes', `${data.length} item${data.length === 1 ? '' : 's'}`);
   return NextResponse.json({ ok: true, count: data.length });
 }

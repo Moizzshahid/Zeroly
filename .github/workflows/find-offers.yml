@@ -3,16 +3,19 @@ name: Find offers
 on:
   schedule:
     - cron: '0 4 * * *'   # every day at 04:00 UTC
-  workflow_dispatch:
+  workflow_dispatch:       # the "Check offers" button in the admin starts this
     inputs:
+      mode:
+        description: 'pages, search or both'
+        default: 'both'
       batch_size:
-        description: 'How many tools to read in this run'
+        description: 'A number of tools, or "all"'
         default: '25'
 
 jobs:
   find:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,4 +27,5 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODE: ${{ github.event.inputs.mode || 'both' }}
           BATCH_SIZE: ${{ github.event.inputs.batch_size || '25' }}

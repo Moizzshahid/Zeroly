@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import Explorer from '@/components/Explorer';
+import { getSettings, catView } from '@/lib/settings';
 
 export const revalidate = 300;
 export const metadata = {
@@ -13,9 +14,10 @@ const CATS = ['all', 'text', 'code', 'image', 'video', 'voice', 'design', 'hosti
 const SORTS = ['match', 'name', 'price', 'verified', 'category'];
 
 export default async function ToolsPage({ searchParams }) {
-  const [{ data: tools, error }, { data: planRows }] = await Promise.all([
+  const [{ data: tools, error }, { data: planRows }, settings] = await Promise.all([
     supabase.from('tools').select('*').neq('status', 'dead').order('name'),
     supabase.from('plans').select('tool_id,name,price,is_free').order('created_at'),
+    getSettings(),
   ]);
   const byTool = {};
   for (const p of planRows ?? []) (byTool[p.tool_id] ||= []).push(p);
@@ -40,7 +42,7 @@ export default async function ToolsPage({ searchParams }) {
       {error ? (
         <p className="none">We couldn’t load the tools right now. Refresh the page in a minute.</p>
       ) : (
-        <Explorer tools={data} initial={initial} />
+        <Explorer tools={data} initial={initial} cats={catView(settings).CATS} />
       )}
     </>
   );

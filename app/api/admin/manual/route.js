@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { logAdmin } from '@/lib/adminLog';
 import { revalidatePath } from 'next/cache';
 import { isAdmin } from '@/lib/adminAuth';
 import { adminDb } from '@/lib/supabaseAdmin';
@@ -37,6 +38,7 @@ export async function POST(req) {
     if (error) return fail('Could not save the plans.', 500);
     await db.from('change_suggestions').update({ status: 'approved' }).eq('id', row.id).eq('status', 'pending');
     revalidatePath('/', 'layout');
+    await logAdmin(db, 'Saved plans by hand', `${plans.length} plan${plans.length === 1 ? '' : 's'}`);
     return NextResponse.json({ ok: true, plans: plans.length });
   } catch (e) {
     console.error('admin manual failed:', e);

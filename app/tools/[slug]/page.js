@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { CAT, freePlan, paidFrom } from '@/lib/meta';
+import { freePlan, paidFrom } from '@/lib/meta';
+import { getSettings, catView } from '@/lib/settings';
 import { formatDate, hostOf } from '@/lib/format';
 import { preparePlans } from '@/lib/planParse';
 import { SITE_URL } from '@/lib/site';
@@ -32,13 +33,15 @@ export async function generateMetadata({ params }) {
 export default async function ToolPage({ params }) {
   const { data: t } = await supabase.from('tools').select('*').eq('slug', params.slug).maybeSingle();
   if (!t) notFound();
-  const [{ data: rows }, { data: similar }, { data: offerRows }] = await Promise.all([
+  const [{ data: rows }, { data: similar }, { data: offerRows }, settings] = await Promise.all([
     supabase.from('plans').select('*').eq('tool_id', t.id).order('created_at'),
     supabase.from('tools').select('slug,name,description,logo_url,signup_url').eq('category', t.category).neq('id', t.id).neq('status', 'dead').limit(5),
     supabase.from('offers').select('id,title,ends_on,source_url').eq('tool_slug', params.slug).eq('status', 'published').order('published_at', { ascending: false }).limit(5),
+    getSettings(),
   ]);
 
   const liveOffers = (offerRows ?? []).filter((o) => isActive(o));
+  const { CAT } = catView(settings);
   const cat = CAT[t.category];
   const plans = preparePlans(rows);
   const source = t.pricing_url || t.signup_url;
@@ -77,6 +80,7 @@ export default async function ToolPage({ params }) {
         <div className="tp-actions">
           <a className="btn" href={t.signup_url} target="_blank" rel="noopener noreferrer">Visit {host ?? t.name} ↗</a>
           <SaveToggle slug={t.slug} name={t.name} />
+          <Link className="btn ghost" href={`/compare?tools=${t.slug}`}>Compare</Link>
           <ShareButton title={`${t.name} on Zeroly`} />
         </div>
       </header>

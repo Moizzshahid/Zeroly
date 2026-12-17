@@ -9,6 +9,9 @@ import MobileTabs from '@/components/MobileTabs';
 import NavLinks from '@/components/NavLinks';
 import Notifications from '@/components/Notifications';
 import './round2b.css';
+import './round2b2.css';
+import SiteBanner from '@/components/SiteBanner';
+import { getSettings } from '@/lib/settings';
 import './refresh.css';
 import { SITE_URL, SITE_NAME, SITE_DESC } from '@/lib/site';
 
@@ -31,6 +34,7 @@ export const metadata = {
 };
 
 export default async function RootLayout({ children }) {
+  const settings = await getSettings();
   const [{ data }, { data: latest }] = await Promise.all([
     supabase.from('tools').select('slug,name,category,description,signup_url,logo_url').neq('status', 'dead'),
     supabase.from('tools').select('last_checked_at').not('last_checked_at', 'is', null).order('last_checked_at', { ascending: false }).limit(1),
@@ -47,6 +51,7 @@ export default async function RootLayout({ children }) {
       </head>
       <body>
         <a className="skip" href="#main">Skip to content</a>
+        <SiteBanner banner={settings.banner} />
         <header className="nav">
           <div className="nav-in">
             <Link href="/" className="brand" aria-label="Zeroly home"><Logo /></Link>

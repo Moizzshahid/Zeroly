@@ -13,22 +13,16 @@ export const metadata = {
 };
 
 const month = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-const TABS = [
-  { id: 'all', label: 'Everything', href: '/changes' },
-  { id: 'changed', label: 'Changed', href: '/changes?show=changed' },
-  { id: 'added', label: 'New details', href: '/changes?show=added' },
-];
 
-export default async function ChangesPage({ searchParams }) {
-  const show = ['changed', 'added'].includes(searchParams?.show) ? searchParams.show : 'all';
-  let query = supabase
+export default async function ChangesPage() {
+  // Only plan changes, and only the ones that survive the "is this a real change?" check.
+  const { data } = await supabase
     .from('plan_changes')
     .select('id,kind,changed_at,old_free,new_free,old_plans,new_plans,tools(name,slug,signup_url,logo_url)')
+    .eq('kind', 'changed')
     .order('changed_at', { ascending: false })
-    .limit(80);
-  if (show !== 'all') query = query.eq('kind', show);
-  const { data } = await query;
-  const items = (data ?? []).filter((c) => c.tools).map((c) => ({ ...c, lines: describeChange(c) })).filter((c) => c.lines.length > 0);
+    .limit(200);
+  const items = (data ?? []).filter((c) => c.tools).map((c) => ({ ...c, lines: describeChange(c) })).filter((c) => c.lines.length > 0).slice(0, 80);
 
   const monthAgo = Date.now() - 30 * 24 * 3600 * 1000;
   const lately = items.filter((c) => c.kind === 'changed' && new Date(c.changed_at).getTime() >= monthAgo).length;
@@ -45,14 +39,10 @@ export default async function ChangesPage({ searchParams }) {
     <>
       <section className="page-head">
         <h1>What <em>changed</em></h1>
-        <p>When a free plan or a price changes after we’ve confirmed it, it lands here with the date and the before and after.</p>
+        <p>Only real changes: a different price, a different limit, or a plan that appeared or disappeared. Rewording on a pricing page doesn’t count.</p>
         <div className="head-row">
-          <div className="seg" role="group" aria-label="Show">
-            {TABS.map((t) => (
-              <Link key={t.id} href={t.href} aria-current={show === t.id ? 'page' : undefined} className={show === t.id ? 'on' : undefined}>{t.label}</Link>
-            ))}
-          </div>
           {lately > 0 && <p className="head-note"><b>{lately}</b> {lately === 1 ? 'plan' : 'plans'} changed in the last 30 days</p>}
+          <a className="head-note rss" href="/feed.xml">RSS feed</a>
         </div>
       </section>
 
@@ -72,7 +62,7 @@ export default async function ChangesPage({ searchParams }) {
                   <div className="ch-body">
                     <div className="ch-head">
                       <Link href={`/tools/${c.tools.slug}`}>{c.tools.name}</Link>
-                      <span className={c.kind === 'changed' ? 'tag chg' : 'tag'}>{c.kind === 'changed' ? 'Changed' : 'New details'}</span>
+                      <span className="tag chg">Changed</span>
                       <time dateTime={c.changed_at}>{formatDate(c.changed_at)}</time>
                     </div>
                     <ChangeLines lines={c.lines} />

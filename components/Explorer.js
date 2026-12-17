@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { search } from '@/lib/search';
-import { CATS, CAT, freePlan, paidFrom } from '@/lib/meta';
+import { CATS, freePlan, paidFrom } from '@/lib/meta';
 import Status from '@/components/Status';
 import ToolLogo from '@/components/ToolLogo';
 import { SaveButton } from '@/components/SaveButton';
@@ -11,7 +12,9 @@ import { useSaved } from '@/lib/useSaved';
 
 const PAGE = 48;
 
-export default function Explorer({ tools, initial = {} }) {
+export default function Explorer({ tools, initial = {}, cats = CATS }) {
+  const router = useRouter();
+  const catLabel = Object.fromEntries(cats.map((c) => [c.id, c.label]));
   const [q, setQ] = useState(initial.q ?? '');
   const [cat, setCat] = useState(initial.cat ?? 'all');
   const [onlyFree, setOnlyFree] = useState(!!initial.free);
@@ -19,7 +22,6 @@ export default function Explorer({ tools, initial = {} }) {
   const [sort, setSort] = useState(initial.sort ?? 'match');
   const [show, setShow] = useState(PAGE);
   const [picked, setPicked] = useState([]);
-  const [showCompare, setShowCompare] = useState(false);
   const [copied, setCopied] = useState(false);
   const { saved, toggle: toggleSaved } = useSaved();
 
@@ -80,7 +82,7 @@ export default function Explorer({ tools, initial = {} }) {
 
       <div className="xp-chips" role="group" aria-label="Category">
         <button type="button" className="xp-chip" aria-pressed={cat === 'all'} onClick={() => setCat('all')}>All<em>{tools.length}</em></button>
-        {CATS.filter((c) => (counts[c.id] ?? 0) > 0 || c.id === cat).map((c) => (
+        {cats.filter((c) => (counts[c.id] ?? 0) > 0 || c.id === cat).map((c) => (
           <button type="button" key={c.id} className="xp-chip" aria-pressed={cat === c.id} onClick={() => setCat(c.id)}>{c.label}<em>{counts[c.id] ?? 0}</em></button>
         ))}
       </div>
@@ -106,7 +108,7 @@ export default function Explorer({ tools, initial = {} }) {
                   <ToolLogo tool={t} size={44} />
                   <div className="xp-id">
                     <Link href={`/tools/${t.slug}`} className="xp-link">{t.name}</Link>
-                    <span>{CAT[t.category]?.label}</span>
+                    <span>{catLabel[t.category]}</span>
                   </div>
                   <span className="xp-save"><SaveButton on={saved.includes(t.slug)} onToggle={() => toggleSaved(t.slug)} name={t.name} /></span>
                 </div>
@@ -136,25 +138,11 @@ export default function Explorer({ tools, initial = {} }) {
           <div className="tray-bar">
             <p>{compared.map((t) => t.name).join(', ')}</p>
             <div>
-              <button className="btn sm" disabled={compared.length < 2} onClick={() => setShowCompare(!showCompare)}>{showCompare ? 'Hide table' : compared.length < 2 ? 'Pick one more' : 'Compare'}</button>
+              <button className="btn sm" disabled={compared.length < 2} onClick={() => router.push(`/compare?tools=${compared.map((t) => t.slug).join(',')}`)}>{compared.length < 2 ? 'Pick one more' : 'Compare side by side'}</button>
               <button className="btn ghost sm" onClick={copy}>{copied ? 'Copied' : 'Copy list'}</button>
-              <button className="btn ghost sm" onClick={() => { setPicked([]); setShowCompare(false); }}>Clear</button>
+              <button className="btn ghost sm" onClick={() => setPicked([])}>Clear</button>
             </div>
           </div>
-          {showCompare && compared.length >= 2 && (
-            <div className="cmp">
-              <table>
-                <thead><tr><th></th>{compared.map((t) => <th key={t.id}>{t.name}</th>)}</tr></thead>
-                <tbody>
-                  <tr><th>Free plan</th>{compared.map((t) => <td key={t.id}>{freePlan(t)[1]}</td>)}</tr>
-                  <tr><th>Paid from</th>{compared.map((t) => <td key={t.id}>{paidFrom(t)}</td>)}</tr>
-                  <tr><th>Plans</th>{compared.map((t) => <td key={t.id}>{t.plans?.length ? t.plans.map((p) => `${p.name}${p.is_free ? ' (free)' : p.price ? ` ${p.price}` : ''}`).join(', ') : 'Not read yet'}</td>)}</tr>
-                  <tr><th>Checked by us</th>{compared.map((t) => <td key={t.id}>{t.verified ? 'Yes' : 'Not yet'}</td>)}</tr>
-                  <tr><th>Official page</th>{compared.map((t) => <td key={t.id}><a href={t.signup_url} target="_blank" rel="noopener noreferrer">Open</a></td>)}</tr>
-                </tbody>
-              </table>
-            </div>
-          )}
         </div>
       )}
     </div>

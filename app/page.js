@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { CATS } from '@/lib/meta';
+import { CATS, freePlan, paidFrom } from '@/lib/meta';
+import { getSettings, catView } from '@/lib/settings';
+import Status from '@/components/Status';
 import { formatDate } from '@/lib/format';
 import { describeChange } from '@/lib/changes';
 import { KINDS, endLabel, daysLeft, isActive } from '@/lib/offerKinds';
@@ -14,7 +16,7 @@ export const revalidate = 300;
 export const metadata = { alternates: { canonical: '/' } };
 
 export default async function Home() {
-  const [{ data }, { data: planRows }, { count: modelCount }, { count: freeModels }, { data: recent }, { data: offerRows }] = await Promise.all([
+  const [{ data }, { data: planRows }, { count: modelCount }, { count: freeModels }, { data: recent }, { data: offerRows }, settings] = await Promise.all([
     supabase.from('tools').select('id,slug,name,category,description,signup_url,logo_url,verified,has_free_plan,min_paid_monthly').neq('status', 'dead'),
     supabase.from('plans').select('tool_id,name,price,price_monthly,is_free').order('created_at'),
     supabase.from('llm_models').select('id', { count: 'exact', head: true }).eq('active', true),
@@ -26,6 +28,7 @@ export default async function Home() {
       .order('changed_at', { ascending: false })
       .limit(8),
     supabase.from('offers').select('id,tool_slug,title,summary,kind,value_text,ends_on,published_at').eq('status', 'published').order('published_at', { ascending: false }).limit(12),
+    getSettings(),
   ]);
   const tools = data ?? [];
   const total = tools.length;
@@ -41,6 +44,8 @@ export default async function Home() {
   const fresh = (recent ?? []).filter((c) => c.tools).map((c) => ({ ...c, lines: describeChange(c) })).filter((c) => c.lines.length).slice(0, 3);
 
   const toolBySlug = Object.fromEntries(tools.map((t) => [t.slug, t]));
+  const { CATS: cats } = catView(settings);
+  const picks = settings.featured.map((s) => toolBySlug[s]).filter(Boolean);
   const now = Date.now();
   const offers = (offerRows ?? [])
     .filter((o) => isActive(o, now))
@@ -71,12 +76,29 @@ export default async function Home() {
           </div>
           <dl className="facts-line">
             <div><dd>{total}</dd><dt>tools listed</dt></div>
-            <div><dd>{CATS.length}</dd><dt>categories</dt></div>
+            <div><dd>{cats.length}</dd><dt>categories</dt></div>
             <div><dd>{confirmed}</dd><dt>confirmed so far</dt></div>
           </dl>
         </div>
         <HeroPreview tools={tools} />
       </section>
+
+      {picks.length > 0 && (
+        <section className="sec" aria-labelledby="picks-h">
+          <div className="sec-head"><h2 id="picks-h">Hand-picked <em>this week</em></h2></div>
+          <ul className="fresh picks">
+            {picks.map((t) => (
+              <li key={t.slug}>
+                <Link href={`/tools/${t.slug}`}>
+                  <span className="fr-top"><ToolLogo tool={t} size={40} /><strong>{t.name}</strong></span>
+                  <span className="pick-desc">{t.description}</span>
+                  <span className="pick-meta"><span><small>Free plan</small><Status s={freePlan(t)} /></span><span><small>Paid from</small>{paidFrom(t)}</span></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {fresh.length > 0 && (
         <section className="sec" aria-labelledby="fresh-h">
@@ -152,7 +174,7 @@ export default async function Home() {
       <section className="sec" aria-labelledby="cats">
         <div className="sec-head"><h2 id="cats">Browse by <em>category</em></h2></div>
         <ul className="cat-grid">
-          {CATS.filter((c) => (counts[c.id] ?? 0) > 0).map((c) => (
+          {cats.filter((c) => (counts[c.id] ?? 0) > 0).map((c) => (
             <li key={c.id}>
               <Link href={`/tools?cat=${c.id}`}>
                 <span>{c.label}</span>

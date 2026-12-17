@@ -28,6 +28,7 @@ export async function GET() {
   items.sort((a, b) => new Date(b.date) - new Date(a.date));
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="/feed.xsl"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
 <title>${esc(SITE_NAME)}: changes and offers</title>
 <link>${SITE_URL}</link>

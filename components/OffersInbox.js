@@ -31,7 +31,7 @@ async function toJpeg(file) {
 
 const EMPTY = { id: '', tool_slug: '', title: '', summary: '', kind: 'other', value_text: '', starts_on: '', ends_on: '', source_url: '', evidence: '', verified: false, origin: 'manual' };
 
-export default function OffersInbox({ ready, pending, live, suggestions, tools }) {
+export default function OffersInbox({ ready, pending, live, suggestions, tools, part = 'all' }) {
   const router = useRouter();
   const [mode, setMode] = useState('link');
   const [toolSlug, setToolSlug] = useState('');
@@ -133,7 +133,7 @@ export default function OffersInbox({ ready, pending, live, suggestions, tools }
 
       {ready && (
         <>
-          <div className="adm-box">
+          {part !== 'inbox' && <div className="adm-box">
             <h2>Add an offer</h2>
             <p>Paste a link, some text or a screenshot. The AI drafts it, and you check it before it goes live.</p>
             <div className="adm-modes" role="tablist">
@@ -174,9 +174,9 @@ export default function OffersInbox({ ready, pending, live, suggestions, tools }
               </div>
             ))}
             {mode === 'hand' && form && !form.id && <Editor value={form} onChange={set} onSave={(s) => save({ ...form, origin: 'manual' }, s)} />}
-          </div>
+          </div>}
 
-          {pending.length > 0 && (
+          {part !== 'offers' && pending.length > 0 && (
             <div className="adm-box">
               <h2>Offers waiting for you ({pending.length})</h2>
               <ul className="oi-list">
@@ -204,7 +204,7 @@ export default function OffersInbox({ ready, pending, live, suggestions, tools }
             </div>
           )}
 
-          {live.length > 0 && (
+          {part !== 'inbox' && live.length > 0 && (
             <div className="adm-box">
               <h2>Live on the site ({live.length})</h2>
               <ul className="oi-list slim">
@@ -224,7 +224,7 @@ export default function OffersInbox({ ready, pending, live, suggestions, tools }
             </div>
           )}
 
-          {suggestions.length > 0 && (
+          {part !== 'offers' && suggestions.length > 0 && (
             <div className="adm-box">
               <h2>Suggestions from visitors ({suggestions.length})</h2>
               <ul className="oi-list slim">
